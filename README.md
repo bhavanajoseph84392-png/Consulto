@@ -37,7 +37,7 @@ Consulto is an AI helper for a small software agency. It handles leads, emails, 
 
 **emails**
 - message_id (unique) — the email's unique ID, so it is stored once.
-- plus the other email fields from Part 2 — TBD.
+- TBD.
 - Reason: each email is stored once.
 
 **leads**
@@ -52,7 +52,7 @@ Consulto is an AI helper for a small software agency. It handles leads, emails, 
 **meeting_points**
 - source text — the text the point came from.
 - timestamp — where in the meeting the point came from.
-- plus other fields from Part 2 — TBD.
+- TBD.
 - Reason: each point can be traced back to its source.
 
 **scope_versions**
@@ -209,29 +209,30 @@ Consulto is an AI helper for a small software agency. It handles leads, emails, 
 
 | Tool | Who runs it (Code or AI) | Why |
 |------|--------------------------|-----|
-| Claude API | AI | TBD |
-| Gemini or OpenRouter | AI | TBD |
-| PostgreSQL with pgvector on Supabase or Neon | Code | TBD |
-| Gmail API, IMAP, POP, SMTP | Code | TBD |
-| Google Sheets API | Code | TBD |
-| Fathom API | Code | TBD |
-| Zoom API | Code | TBD |
-| Google Calendar API | Code | TBD |
-| Stripe test mode | Code | TBD |
-| Vercel or Render | Code | TBD |
-| Claude Code | Development helper, not part of the app | TBD |
+| OpenRouter | AI | Gives access to the NVIDIA Nemotron models used for the AI jobs. |
+| Gemini or OpenRouter | AI | Optional alternative model provider for the same AI jobs. |
+| PostgreSQL with pgvector on Supabase or Neon | Code | The only database; stores all tables and vector data. |
+| Gmail API, IMAP, POP, SMTP | Code | Reads and sends emails for the connected inboxes. |
+| Google Sheets API | Code | Reads the Leads sheet for import and cleaning. |
+| Fathom API | Code | Gets meeting recordings and transcripts. |
+| Zoom API | Code | Gets meeting recordings and transcripts. |
+| Google Calendar API | Code | Gets meeting details to match transcripts to meetings. |
+| Stripe test mode | Code | Creates test invoices and checks payment status. |
+| Vercel or Render | Code | Hosts the live link. |
+| Claude Code | Development helper, not part of the app | Helps write code; not used at runtime. |
 
 ## AI models
 
 | Job | Model name |
 |-----|------------|
-| Email classification | TBD |
+| Email classification | nvidia/nemotron-3-nano-30b-a3b |
 | Meeting summaries and points | TBD |
 | Draft writing | TBD |
 
 ## Environment variables
 
 - TBD.
+- OPENROUTER_API_KEY — the key used to call the OpenRouter models. Stored only in .env.
 
 ## Setup
 
