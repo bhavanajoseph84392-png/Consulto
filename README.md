@@ -210,7 +210,6 @@ Consulto is an AI helper for a small software agency. It handles leads, emails, 
 | Tool | Who runs it (Code or AI) | Why |
 |------|--------------------------|-----|
 | OpenRouter | AI | Gives access to the NVIDIA Nemotron models used for the AI jobs. |
-| Gemini or OpenRouter | AI | Optional alternative model provider for the same AI jobs. |
 | PostgreSQL with pgvector on Supabase or Neon | Code | The only database; stores all tables and vector data. |
 | Gmail API, IMAP, POP, SMTP | Code | Reads and sends emails for the connected inboxes. |
 | Google Sheets API | Code | Reads the Leads sheet for import and cleaning. |
