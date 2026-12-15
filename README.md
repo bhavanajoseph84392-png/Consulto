@@ -22,8 +22,8 @@ Consulto is an AI helper for a small software agency. It handles leads, emails, 
 | Job | Model name |
 |-----|------------|
 | Email classification | nvidia/nemotron-3-nano-30b-a3b |
-| Meeting summaries and points | TBD |
-| Draft writing | TBD |
+| Meeting summaries and points | nvidia/nemotron-3-ultra-550b-a55b:free |
+| Draft writing | nvidia/nemotron-3.5-lightning:free |
 
 ## Environment variables
 
