@@ -83,16 +83,16 @@ Consulto is an AI helper for a small software agency. It handles leads, emails, 
 | Table | Columns | Reason |
 |-------|---------|--------|
 | sheet_access | user_id, sheet_id | Which users may use a sheet. |
-| approvals | id, agency_id, item_type, item_id, status, approved_by, decided_at | Team approval of AI output before it is used. item_type is draft, scope or estimate. status is pending, approved or rejected. |
-| estimates | id, agency_id, feature_name, project_details, original_ai_estimate, updated_hours, correction_id | Estimates for each feature. Corrections are stored in ai_corrections, linked by correction_id. |
-| price_rules | hourly_rate, taxes, discount_limits | Keeps prices consistent. |
+| approvals | id, agency_id, item_type, item_id, status, approved_by, decided_at, created_at | Team approval of AI output before it is used. item_type is draft, scope or estimate. status is pending, approved or rejected. |
+| estimates | id, agency_id, feature_name, project_details, original_ai_estimate, updated_hours, correction_id, created_at | Estimates for each feature. Corrections are stored in ai_corrections, linked by correction_id. |
+| price_rules | id, agency_id, hourly_rate, taxes, discount_limits | Keeps prices consistent. |
 | lessons | id, agency_id, description, reason, draft_type, correction_id, created_at, created_by, status | Rules the AI learns from corrections. Each lesson links to the correction it came from. |
-| follow_up_settings | follow_up_days | When follow-ups are sent. |
+| follow_up_settings | id, agency_id, follow_up_days | When follow-ups are sent. |
 | follow_up_templates | id, agency_id, name, day_offset, body, active | Email templates for follow-ups. day_offset is 1, 3 or 5. |
-| invoices | invoice_id, payment_status | Tracks payment. |
-| script_library | script_name, purpose, input, output, status | Saved scripts for repeated jobs. |
-| ai_calls | model_name, input_tokens, output_tokens, cost, date, lead_or_project_id | AI cost per lead and per project. |
-| review_requests | project_completion_date, review_schedule, review_site, last_request_date, client_response | Review requests on each site. |
+| invoices | id, agency_id, invoice_id, payment_status | Tracks payment. |
+| script_library | id, agency_id, script_name, purpose, input, output, status | Saved scripts for repeated jobs. |
+| ai_calls | id, agency_id, model_name, input_tokens, output_tokens, cost, call_date, lead_or_project_id | AI cost per lead and per project. |
+| review_requests | id, agency_id, project_completion_date, review_schedule, review_site, last_request_date, client_response | Review requests on each site. |
 
 ### TaskBoard (separate database)
 
