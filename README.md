@@ -28,6 +28,7 @@ Consulto connects to that existing application in two directions:
 | PostgreSQL with pgvector on Supabase or Neon | Code | The only database; stores all tables and vector data. |
 | Gmail API, IMAP, POP, SMTP | Code | Reads and sends emails for the connected inboxes. |
 | Google Sheets API | Code | Reads the Leads sheet for import and cleaning. |
+| Trello | Code | Project and task management, including boards, lists and cards. Integration credentials are stored locally in `.env`. |
 | Fathom API | Code | Gets meeting recordings and transcripts. |
 | Zoom API | Code | Gets meeting recordings and transcripts. |
 | Google Calendar API | Code | Gets meeting details to match transcripts to meetings. |
@@ -61,6 +62,8 @@ List names only. Never commit real values. Keep the names in Consulto's local `.
 | `SUPABASE_SERVICE_ROLE_KEY` | Server | Supabase admin key with full access. Never send it to the frontend. Not in the current `.env`. |
 | `TOKEN_ENCRYPTION_KEY` | Server | Encrypts stored inbox and integration credentials. Not in the current `.env`. |
 | `STRIPE_TEST_SECRET_KEY` | Server | Stripe test-mode key for invoices. Server only. Not in the current `.env`. |
+| `TRELLO_API_KEY` | Server | Trello API key. Must be configured in the local `.env`; never commit it to GitHub. |
+| `TRELLO_TOKEN` | Server | Trello token. Must be configured in the local `.env`; never commit it to GitHub. |
 | `OPENROUTER_API_KEY` | Server | Calls the OpenRouter AI models. Present in the current local `.env`. |
 
 How to configure Consulto variables safely:
