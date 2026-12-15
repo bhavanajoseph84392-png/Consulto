@@ -105,11 +105,11 @@ This setup covers Consulto only. The external project-management application is 
 - Git and PostgreSQL. PostgreSQL is the only allowed database.
 docs/project-manager-role
 - The Consulto project repository: `https://github.com/bhavanajoseph84392-png/Consulto.git`. The real folder name is not yet specified.
-- The current local `DATABASE_URL` uses host `aws-0-ap-south-1.pooler.supabase.com`. The PostgreSQL host for the live link is not yet specified.
+- The current local `DATABASE_URL` uses host . The PostgreSQL host for the live link is not yet specified.
 - Test accounts and test-only inboxes, meetings and clients. The accounts required for the first local run are not yet specified.
 
 - The Consulto project repository: `https://github.com/bhavanajoseph84392-png/Consulto.git`.  the real folder name.
-- The current local `DATABASE_URL` uses host `aws-0-ap-south-1.pooler.supabase.com`.  the PostgreSQL host for the live link.
+- The current local `DATABASE_URL` uses host .  the PostgreSQL host for the live link.
 - Test accounts and test-only inboxes, meetings and clients. which accounts are required for the first local run.
 main
 - Follow the [Ground rules](#ground-rules) during setup and testing.
@@ -149,7 +149,7 @@ main
 
 Consulto uses its own PostgreSQL database. The external project-management application is separate and is not set up or stored in this repository.
 
-1. **Start PostgreSQL:** start the local service or open the hosted dashboard. Check installation with `psql --version`; this does not prove the server is running. Test the server connection once confirmed details are available. The current local `DATABASE_URL` uses host `aws-0-ap-south-1.pooler.supabase.com`. The port, username and authentication method are not yet specified.
+1. **Start PostgreSQL:** start the local service or open the hosted dashboard. Check installation with `psql --version`; this does not prove the server is running. Test the server connection once confirmed details are available. The current local `DATABASE_URL` uses host . The port, username and authentication method are not yet specified.
    - **Why:** the database must be running before Consulto can connect.
  docs/project-manager-role
 2. **Create the Consulto database:** create an empty PostgreSQL database for Consulto and confirm it appears in the database list. The name in the current local `DATABASE_URL` is `postgres`. The database owner and exact creation command are not yet specified. Do not guess a name.
