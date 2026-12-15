@@ -6,7 +6,7 @@ Consulto is an AI helper for a small software agency (about six people). It hand
 
 Consulto integrates with an existing project-management application so a client project can move into delivery once a client says yes. That application is external to Consulto and is not built or managed in this repository.
 
-Consulto is about sales and planning; the project-management application is about delivery. Keeping them separate lets Consulto focus on its own job and connect to a system the agency already uses.
+Keeping sales and planning separate from delivery lets Consulto focus on its own work and connect to a system the agency already uses.
 
 Consulto connects to that existing application in two directions:
 
@@ -18,7 +18,7 @@ Consulto connects to that existing application in two directions:
 - **Documentation:** this README is the current work product.
 - **Database tables:** the "Built" list further down names 18 tables for the Consulto database. This repository has no migration files, so those tables cannot be verified from here - **Needs confirmation**.
 - **Application features:** none are present in this repository yet. All feature behaviour described here is planned, not implemented.
-- **To build:** the "To build" tables below, plus the plan-only parts (estimates and proposals, rules, the chat agent, payments and project start, cost and quality). Consulto's integration with an existing project-management application is also planned; that application is external and is not built in this repository.
+- **To build:** the "To build" tables below, plus the plan-only parts (estimates and proposals, rules, the chat agent, payments and project start, cost and quality). Consulto's integration with the external project-management application is also planned.
 
 ## Tools
 
@@ -93,11 +93,11 @@ Planned handling rules (design only for now - **Needs confirmation** in code):
 
 ### 1. What we are setting up
 
-Consulto is an AI helper for the small software agency (sales and planning). It integrates with an existing project-management application for delivery through APIs and webhooks. That application is external and is not set up or built in this repository.
+This setup covers Consulto only. The external project-management application is described in [How Consulto Integrates with an Existing Project-Management Application](#how-consulto-integrates-with-an-existing-project-management-application).
 
-- **What should I do?** Set up Consulto and plan its connection to the existing project-management application.
-- **Why do I need to do it?** Consulto handles sales and planning, while the existing application handles delivery. Consulto must not replace it or build a second copy.
-- **How can I check whether it worked?** You can explain that Consulto calls the external application through its API and receives updates through webhooks. **Needs confirmation:** which project-management application is used and how the integration is configured.
+- **What should I do?** Set up Consulto and confirm the integration details in that section.
+- **Why do I need to do it?** Consulto handles sales and planning; the external application handles delivery. Setup must not create a second copy of that application.
+- **How can I check whether it worked?** Consulto runs with test data, and the integration details are confirmed or marked **Needs confirmation**.
 
 ### 2. What we need before starting
 
@@ -129,14 +129,14 @@ Consulto is an AI helper for the small software agency (sales and planning). It 
    - **Why:** the files must be on your computer before you can work on them.
    - **How can I check whether it worked?** Run `ls` (macOS/Linux) or `dir` (Windows). You should see `README.md` and `.gitignore`. A fresh clone may not contain `.env` because Git ignores it; create it locally as described in Section 6 if missing.
    - **Needs confirmation:** the real folder name.
-2. **Check the current files:** the folder contains documentation only (`README.md`, `.env`, `.gitignore`); there is no app code, package file, start script or migration yet.
+2. **Check the current files before installing anything:** list the folder and compare it with the expected project files.
    - **Why:** this shows which setup work can be done now and what waits for code.
-   - **How can I check whether it worked?** List the folder and confirm only the documentation files are present.
+   - **How can I check whether it worked?** The folder contents match the current documented file list. **Needs confirmation:** the final file list once the code is added.
 3. **Install libraries later:** when the code and dependency file exist, run the install command defined by the project. **Needs confirmation:** the dependency file, install command and runtime. Do not guess the command.
    - **Why:** the app needs its libraries before it can run.
    - **How can I check whether it worked?** The install finishes without errors and the package files appear.
 4. **Keep secrets out of Git:** keep `.env` local and never commit or share its values.
-   - **Why:** the Day 1 ground rules require keys and passwords only in environment settings or encrypted in the database.
+   - **Why:** the [Day 1 ground rules](#ground-rules) require keys and passwords only in environment settings or encrypted in the database.
    - **How can I check whether it worked?** `.gitignore` lists `.env`; run `git status` and confirm `.env` is not staged.
 
 ### 5. Database setup
@@ -157,14 +157,14 @@ Environment variables are named settings the app reads at run time. This section
 1. **Create `.env` locally:** create or edit `.env` next to `README.md`, copy `.env.example` if it exists, and keep the file out of Git. **Needs confirmation:** whether `.env.example` will exist and what it contains.
    - **Why:** the app reads local settings and secrets from this file.
    - **How can I check whether it worked?** `.env` exists in the project folder.
-2. **Use the Consulto names:** use the names in the [Consulto environment variables](#consulto-environment-variables) subsection and fill values locally only. The current local `.env` contains only `DATABASE_URL` and `OPENROUTER_API_KEY`. The other planned Consulto names (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `TOKEN_ENCRYPTION_KEY`, `STRIPE_TEST_SECRET_KEY`) are **Needs confirmation** and are not in the current `.env`. **Needs confirmation:** the complete required Consulto variable list, exact values and which ones are needed for the first local run.
+2. **Use the Consulto names:** use the names in the [Consulto environment variables](#consulto-environment-variables) subsection and fill values locally only. **Needs confirmation:** the complete required Consulto variable list, exact values and which ones are needed for the first local run.
    - **Why:** these variables connect the app to the database, AI models and outside tools.
 3. **Configure the live host later:** set variables in the host's dashboard, not in a committed file. Check that the settings show the required names and the repository contains no values.
    - **Why:** secret values must not be stored in GitHub or a committed file.
 4. **Never expose secrets:** never paste keys into chat, the README, source code, GitHub, screenshots or videos. Check that no secret appears in the repo or a shared screen.
-   - **Why:** the Day 1 ground rules require this, and leaked keys can expose agency data.
+   - **Why:** the [Day 1 ground rules](#ground-rules) require this, and leaked keys can expose agency data.
 
-### 7. How to run the project
+### 7. Run the project
 
 This section runs Consulto only. The external project-management application is set up and run separately.
 
@@ -224,14 +224,14 @@ This section runs Consulto only. The external project-management application is 
 
 ## Roles
 
-The design uses four roles (from the plan). The exact values stored in `users.role` are **Needs confirmation** against the code.
+The design uses four roles (from the plan): `admin`, `sales`, `tech` and `project_manager`. The exact values stored in `users.role` are **Needs confirmation** against the code.
 
 | Role | Can view | Can change |
 |------|----------|------------|
 | admin | All data in its agency | Manage all records, invite users, grant or revoke access, approve scope and AI output |
 | sales | Leads and emails assigned to them, their meetings, proposals | Add and update assigned leads, edit proposal content, edit the sales parts of the scope |
 | tech | Meetings and tasks related to their work, technical parts of the scope | Edit technical requirements, features and estimated hours |
-| project manager | Meetings and tasks for their projects | Manage timelines, milestones, budget and pricing |
+| project_manager | Meetings and tasks for their projects | Manage timelines, milestones, budget and pricing |
 
 Only an admin can grant or revoke user access. Sales and tech see only their own agency's data.
 
