@@ -97,15 +97,21 @@ This setup covers Consulto only. The external project-management application is 
 
 - **What should I do?** Set up Consulto and confirm the integration details in that section.
 - **Why do I need to do it?** Consulto handles sales and planning; the external application handles delivery. Setup must not create a second copy of that application.
-- **How can I check whether it worked?** Consulto runs with test data, and the integration details are checked and recorded.
+- **How can I check whether it worked?** Consulto runs with test data, and the integration details are confirmed or marked .
 
 ### 2. What we need before starting
 
 - A computer, terminal and Visual Studio Code.
 - Git and PostgreSQL. PostgreSQL is the only allowed database.
+docs/project-manager-role
 - The Consulto project repository: `https://github.com/bhavanajoseph84392-png/Consulto.git`. The real folder name is not yet specified.
 - The current local `DATABASE_URL` uses host `aws-0-ap-south-1.pooler.supabase.com`. The PostgreSQL host for the live link is not yet specified.
 - Test accounts and test-only inboxes, meetings and clients. The accounts required for the first local run are not yet specified.
+
+- The Consulto project repository: `https://github.com/bhavanajoseph84392-png/Consulto.git`.  the real folder name.
+- The current local `DATABASE_URL` uses host `aws-0-ap-south-1.pooler.supabase.com`.  the PostgreSQL host for the live link.
+- Test accounts and test-only inboxes, meetings and clients. which accounts are required for the first local run.
+main
 - Follow the [Ground rules](#ground-rules) during setup and testing.
 
 - **What should I do?** Collect only test accounts and confirm the rules.
@@ -145,7 +151,10 @@ Consulto uses its own PostgreSQL database. The external project-management appli
 
 1. **Start PostgreSQL:** start the local service or open the hosted dashboard. Check installation with `psql --version`; this does not prove the server is running. Test the server connection once confirmed details are available. The current local `DATABASE_URL` uses host `aws-0-ap-south-1.pooler.supabase.com`. The port, username and authentication method are not yet specified.
    - **Why:** the database must be running before Consulto can connect.
+ docs/project-manager-role
 2. **Create the Consulto database:** create an empty PostgreSQL database for Consulto and confirm it appears in the database list. The name in the current local `DATABASE_URL` is `postgres`. The database owner and exact creation command are not yet specified. Do not guess a name.
+2. **Create the Consulto database:** create an empty PostgreSQL database for Consulto and confirm it appears in the database list. The name in the current local `DATABASE_URL` is `postgres`.  database owner and exact creation command. Do not guess a name.
+ main
    - **Why:** Consulto stores its own tables and data there.
 3. **Run Consulto migrations later:** run Consulto migrations on the Consulto database only. The migration tool, commands and files are not yet specified.
    - **Why:** migrations create the tables Consulto needs. Before relying on the database, confirm they include the planned RLS policies and the unique constraint on `emails.message_id`.
