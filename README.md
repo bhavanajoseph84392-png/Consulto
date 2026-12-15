@@ -13,8 +13,6 @@ They work together in two directions:
 - Consulto calls TaskBoard over its API (for example, to create a project or post a reply).
 - TaskBoard calls Consulto over webhooks when something happens (for example, a new client comment), so Consulto does not have to keep asking.
 
-> **Status note:** this repository currently contains documentation only (this README, `.env` and `.gitignore`). There is no application source code, package file or migration here yet. Any statement about how the running code actually behaves is marked **Needs confirmation** until it can be checked against the code.
-
 ### What is built today and what is planned
 
 - **Documentation:** this README is the current work product.
