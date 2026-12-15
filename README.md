@@ -18,7 +18,7 @@ They work together in two directions:
 - **Documentation:** this README is the current work product.
 - **Database tables:** the "Built" list further down names 18 tables for the Consulto database. This repository has no migration files, so those tables cannot be verified from here - **Needs confirmation**.
 - **Application features:** none are present in this repository yet. All feature behaviour described here is planned, not implemented.
-- **To build:** the "To build" tables below, plus the plan-only parts of Document 0 (estimates and proposals, rules, the chat agent, payments and project start, cost and quality) and the whole of TaskBoard.
+- **To build:** the "To build" tables below, plus the plan-only parts (estimates and proposals, rules, the chat agent, payments and project start, cost and quality) and the whole of TaskBoard.
 
 ## Tools
 
@@ -85,231 +85,96 @@ Planned handling rules (design only for now - **Needs confirmation** in code):
 - **Delivery history:** every send is logged (`Webhook_Logs` in TaskBoard) with request details, response status, attempt count and delivery status.
 - **Backup:** a scheduled daily check compares TaskBoard changes with Consulto records and fills any gaps.
 
-To test this connection on your computer, follow Setup Step 9.
-
 ## Setup
 
-This guide explains how to set up Consulto for the first time. Read it slowly and follow the steps in order.
-
-**Important:** this repository currently contains documentation only (`README.md`, `.env` and `.gitignore`). There is no application code, package file, start script or migration file here yet. Anything that cannot be checked from this repository is marked **Needs confirmation**. Do not guess values - replace each **Needs confirmation** with the real value once the project files are available.
-
-**What you can prepare now:**
-- Install the tools that run on your computer (Git, PostgreSQL, VS Code and a text editor).
-- Get the project folder into VS Code.
-- Create a local `.env` file (with names only) and keep it out of Git.
-- Create test-only accounts for the services you will use.
-- Read the ground rules and understand what is and is not allowed during testing.
-
-**What you can do after the application code and migrations are available:**
-- Install the project libraries.
-- Create the PostgreSQL databases and run the migrations.
-- Fill in the real values in `.env`.
-- Start Consulto and TaskBoard.
-- Test the connection between the two apps.
+> **Read this first.** This repository currently contains documentation only (`README.md`, `.env` and `.gitignore`); there is no application code, package file, start script or migration file yet. Replace **Needs confirmation** with real values once those files are available. Never commit or share real secrets.
 
 ### 1. What we are setting up
 
-Consulto is an AI helper for a small software agency. It reads emails, finds leads, reads meeting transcripts, drafts scope of work, sends follow-ups and invoices, and learns from team corrections. TaskBoard is a second, separate application that runs the real project once a client says yes.
+Consulto is an AI helper for the small software agency (sales and planning). TaskBoard is a separate application that runs the project (delivery). Each app has its own PostgreSQL database, and they talk through APIs and webhooks.
 
-- **What should I do?** Understand that Consulto and TaskBoard are two separate applications. Each one has its own PostgreSQL database. They talk to each other using APIs and webhooks.
-- **Why do I need to do it?** Knowing the two apps are separate helps you set up two databases and two running apps, not one.
-- **How can I check whether it worked?** You can say in one sentence: "Consulto is for sales and planning; TaskBoard is for project delivery; they connect by API and webhook."
-
-A short glossary:
-- **API:** a direct request one app sends to another app to get or change data.
-- **Webhook:** an automatic message one app sends to another app when something happens.
-- **Environment variable:** a named setting (such as a key or address) the app reads from its environment instead of from source code.
-- **Migration:** a file that creates or updates database tables.
-- **RLS (Row-Level Security):** database rules that decide which rows a user is allowed to read or change.
-- **Repository:** the project folder tracked by Git.
+- **What should I do?** Treat them as two separate apps with two separate databases.
+- **Why do I need to do it?** One app or database must not replace the other.
+- **How can I check whether it worked?** You can explain that Consulto calls TaskBoard through an API, and TaskBoard notifies Consulto through webhooks.
 
 ### 2. What we need before starting
 
-- A computer where you can install software and open a terminal.
-- Visual Studio Code (VS Code), a code editor. You will use it to open the project folder and run commands in its built-in terminal.
-- Git, a tool that downloads and tracks project files.
-- PostgreSQL, the only allowed database. You can use a local PostgreSQL install, or a PostgreSQL service such as Supabase or Neon. **Needs confirmation:** which PostgreSQL host is used for local development and for the live link.
-- The project repository. **Needs confirmation:** the exact repository URL and the real folder name.
-- A test-only email inbox, test meetings and test clients. Never use real client data.
-- Test accounts and keys for the services named in the Tools and Environment variables sections: OpenRouter, an email provider, Google, Fathom, Zoom and Stripe test mode. Only use test accounts. **Needs confirmation:** which accounts are required for the first local run.
-- Ground rules you must follow: PostgreSQL only; test inboxes, test meetings and test clients only; payments in Stripe test mode only; no email may reach a real person during testing; keys and passwords only in environment settings or encrypted in the database; never put keys in GitHub or show them in videos; AI model names in this README must match the code.
+- A computer, terminal and Visual Studio Code.
+- Git and PostgreSQL. PostgreSQL is the only allowed database.
+- The project repository: `https://github.com/bhavanajoseph84392-png/Consulto.git`. **Needs confirmation:** the real folder name.
+- The current local `DATABASE_URL` uses host `aws-0-ap-south-1.pooler.supabase.com`. **Needs confirmation:** the PostgreSQL host for the live link.
+- Test accounts and test-only inboxes, meetings and clients. **Needs confirmation:** which accounts are required for the first local run.
+- Follow the [Ground rules](#ground-rules) during setup and testing.
 
-- **What should I do?** Collect only test accounts and confirm the ground rules.
+- **What should I do?** Collect only test accounts and confirm the rules.
 - **Why do I need to do it?** This prevents real client data leaks and secret exposure.
-- **How can I check whether it worked?** You can confirm that no real client inbox is connected, Stripe is in test mode, and no key or password is in the repository.
+- **How can I check whether it worked?** No real client inbox is connected, Stripe is in test mode, and no secret is in the repository.
 
 ### 3. Software and tools installation
 
-These tools are installed on your computer. You only do this once.
-
-1. **Install Git**
-   - **What should I do?** Install Git from its official website, then reopen your terminal.
-   - **Why do I need to do it?** Git downloads the project and tracks changes.
-   - **How can I check whether it worked?** Run `git --version`. You should see a version number, not "command not found".
-
-2. **Install PostgreSQL**
-   - **What should I do?** Install PostgreSQL from its official website, or use a PostgreSQL service if your team has confirmed one.
-   - **Why do I need to do it?** PostgreSQL is the only allowed database, and Consulto and TaskBoard each store their data in PostgreSQL.
-   - **How can I check whether it worked?** Run `psql --version`. You should see a version number, not "command not found".
-   - **Needs confirmation:** the required PostgreSQL version and whether a local install or a hosted service is used.
-
-3. **Install the language runtime**
-   - **What should I do?** Install the runtime the application uses. Runtime means the program that runs the app code, such as Node.js or Python.
-   - **Why do I need to do it?** The app code cannot run without its runtime.
-   - **How can I check whether it worked?** Run the runtime's version command once the runtime is confirmed. **Needs confirmation:** the runtime (Node.js and/or Python) and its required version. The repository mentions `node_modules/` and `__pycache__/` in `.gitignore`, but this does not confirm the runtime.
-
-4. **Install VS Code**
-   - **What should I do?** Install VS Code from its official website.
-   - **Why do I need to do it?** VS Code lets you open the project folder, edit files and run terminal commands in one place.
-   - **How can I check whether it worked?** Open VS Code and open its terminal from the menu (Terminal > New Terminal).
+1. **Install Git:** install from the official site and reopen the terminal. Check with `git --version`. It should print a version.
+   - **Why:** Git downloads the project and tracks changes.
+2. **Install PostgreSQL:** install from the official site or use a confirmed PostgreSQL service. Check with `psql --version`. It should print a version. **Needs confirmation:** the required PostgreSQL version and the live-link host.
+   - **Why:** PostgreSQL is the only allowed database for both apps.
+3. **Install the runtime:** install the language runtime the app uses (for example Node.js or Python). **Needs confirmation:** the runtime and its version. The mentions of `node_modules/` and `__pycache__/` in `.gitignore` do not confirm it.
+   - **Why:** the app code cannot run without its runtime.
+4. **Install VS Code:** install from the official site, then open its terminal from Terminal > New Terminal.
+   - **Why:** VS Code lets you open the folder and run commands in one place.
 
 ### 4. Project environment setup
 
-1. **Clone (download) the project**
-   - **What should I do?** In a terminal, clone the repository and open its folder. Then open that folder in VS Code.
-   - **Why do I need to do it?** The project files must be on your computer before you can work on them.
-   - **How can I check whether it worked?** Run `ls` on macOS/Linux or `dir` on Windows in the project folder. You should see `README.md` and `.gitignore`. A fresh Git clone may not contain `.env` because it is ignored by Git. If `.env` is missing, create it locally as explained in Section 6. In VS Code, the Explorer should show the same files.
-   - **Needs confirmation:** the exact repository URL and the real folder name. Do not type a guessed URL or path.
-
-2. **Understand the current files**
-   - **What should I do?** Look at the project folder. Right now it contains documentation only: `README.md`, `.env` and `.gitignore`. There is no application code, package file, start script or migration yet.
-   - **Why do I need to do it?** It helps you know which setup steps can be done now and which must wait for the code.
-   - **How can I check whether it worked?** You can list the files in the folder and confirm you only see the documentation files listed above.
-
-3. **Install project libraries (after code is available)**
-   - **What should I do?** Once the application code and its dependency file are added, run the install command defined by that project. A dependency file is a list of the libraries the app needs, such as `package.json` or `requirements.txt`.
-   - **Why do I need to do it?** The app imports libraries that must be downloaded before it can run.
-   - **How can I check whether it worked?** The install command finishes without errors, and the installed files or package list appear. **Needs confirmation:** the dependency file, the exact install command and the runtime. Do not guess the command.
-
-4. **Keep secrets out of Git**
-   - **What should I do?** Keep `.env` local. Do not commit it or paste its values into chat, the README, source code, GitHub, screenshots or videos.
-   - **Why do I need to do it?** Document 0 requires keys and passwords to stay only in environment settings or encrypted in the database.
-   - **How can I check whether it worked?** `.gitignore` already lists `.env` (verified in this repository). Run `git status` and confirm `.env` is not listed as a file to commit.
+1. **Clone the project:** clone `https://github.com/bhavanajoseph84392-png/Consulto.git` and open its folder in VS Code.
+   - **Why:** the files must be on your computer before you can work on them.
+   - **How can I check whether it worked?** Run `ls` (macOS/Linux) or `dir` (Windows). You should see `README.md` and `.gitignore`. A fresh clone may not contain `.env` because Git ignores it; create it locally as described in Section 6 if missing.
+   - **Needs confirmation:** the real folder name.
+2. **Check the current files:** the folder contains documentation only (`README.md`, `.env`, `.gitignore`); there is no app code, package file, start script or migration yet.
+   - **Why:** this shows which setup work can be done now and what waits for code.
+   - **How can I check whether it worked?** List the folder and confirm only the documentation files are present.
+3. **Install libraries later:** when the code and dependency file exist, run the install command defined by the project. **Needs confirmation:** the dependency file, install command and runtime. Do not guess the command.
+   - **Why:** the app needs its libraries before it can run.
+   - **How can I check whether it worked?** The install finishes without errors and the package files appear.
+4. **Keep secrets out of Git:** keep `.env` local and never commit or share its values.
+   - **Why:** the Day 1 ground rules require keys and passwords only in environment settings or encrypted in the database.
+   - **How can I check whether it worked?** `.gitignore` lists `.env`; run `git status` and confirm `.env` is not staged.
 
 ### 5. Database setup
 
-Consulto and TaskBoard are separate applications. Each one has its own separate PostgreSQL database. Do not put both apps in one database.
+Consulto and TaskBoard are separate apps with separate PostgreSQL databases. Do not put both in one database.
 
-1. **Start PostgreSQL**
-   - **What should I do?** Start your local PostgreSQL service, or open your hosted PostgreSQL dashboard if your team uses Supabase or Neon.
-   - **Why do I need to do it?** The database must be running before the apps can connect to it.
-   - **How can I check whether it worked?** Run `psql --version` to check whether the PostgreSQL command-line tool is installed. This does not check whether the database server is running. Test the server connection after the actual database connection details are confirmed. **Needs confirmation:** the host, port, username and authentication method.
-
-2. **Create the Consulto database**
-   - **What should I do?** Create an empty PostgreSQL database for Consulto.
-   - **Why do I need to do it?** Consulto stores its tables and data in its own database.
-   - **How can I check whether it worked?** List the databases in PostgreSQL and confirm your Consulto database appears. **Needs confirmation:** the real database name, owner and exact creation command. Do not use a guessed database name.
-
-3. **Create the TaskBoard database**
-   - **What should I do?** Create a second, separate empty PostgreSQL database for TaskBoard.
-   - **Why do I need to do it?** TaskBoard is a separate application and must not share the Consulto database.
-   - **How can I check whether it worked?** List the databases and confirm both the Consulto database and the TaskBoard database appear as separate entries. **Needs confirmation:** the real TaskBoard database name, owner and exact creation command.
-
-4. **Run the migrations (after migration files are available)**
-   - **What should I do?** Run the Consulto migration files against the Consulto database, and the TaskBoard migration files against the TaskBoard database.
-   - **Why do I need to do it?** Migrations create the tables the apps need. The database tables listed in this README describe the planned schema, but this repository has no migration files yet, so none can be verified.
-   - **How can I check whether it worked?** All planned tables exist in the correct database. For example, confirm the Consulto tables are in the Consulto database and the TaskBoard tables are in the TaskBoard database. **Needs confirmation:** the migration tool, commands and files.
-   - **Important:** before relying on the database, confirm the migrations include the planned RLS policies and the unique constraint on `emails.message_id` needed to prevent duplicate emails. **Needs confirmation.**
+1. **Start PostgreSQL:** start the local service or open the hosted dashboard. Check installation with `psql --version`; this does not prove the server is running. Test the server connection once confirmed details are available. The current local `DATABASE_URL` uses host `aws-0-ap-south-1.pooler.supabase.com`. **Needs confirmation:** port, username and authentication method.
+   - **Why:** the database must be running before the apps can connect.
+2. **Create the Consulto database:** create an empty PostgreSQL database for Consulto and confirm it appears in the database list. The name in the current local `DATABASE_URL` is `postgres`. **Needs confirmation:** database owner and exact creation command. Do not guess a name.
+   - **Why:** Consulto stores its own tables and data there.
+3. **Create the TaskBoard database:** create a second, separate empty database and confirm both databases are listed separately. **Needs confirmation:** the TaskBoard database name, owner and exact creation command.
+   - **Why:** TaskBoard is a separate app and must not share Consulto's database.
+4. **Run migrations later:** run Consulto migrations on the Consulto database and TaskBoard migrations on the TaskBoard database. **Needs confirmation:** the migration tool, commands and files.
+   - **Why:** migrations create the tables the apps need. Before relying on the database, confirm they include the planned RLS policies and the unique constraint on `emails.message_id`.
 
 ### 6. Environment variables configuration
 
-Environment variables are named settings the app reads at run time. They keep configuration and secrets out of the source code. This section lists names only. Never commit real values.
+Environment variables are named settings the app reads at run time. This section lists names only. Never commit or display real values.
 
-1. **Create your local `.env` file**
-   - **What should I do?** In the project folder (next to `README.md`), create or edit `.env`. If an `.env.example` file is later added, copy it to `.env` first. If it does not exist, create `.env` yourself.
-   - **Why do I need to do it?** The app reads its settings and secrets from this file during local development.
-   - **How can I check whether it worked?** `.env` exists in the project folder. **Needs confirmation:** whether `.env.example` will be added and what it contains.
+1. **Create `.env` locally:** create or edit `.env` next to `README.md`, copy `.env.example` if it exists, and keep the file out of Git. **Needs confirmation:** whether `.env.example` will exist and what it contains.
+   - **Why:** the app reads local settings and secrets from this file.
+   - **How can I check whether it worked?** `.env` exists in the project folder.
+2. **Use the listed names:** use the names in the "Environment variables" section and fill values locally only. The current local `.env` contains only `DATABASE_URL` and `OPENROUTER_API_KEY`. The other planned names (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `TOKEN_ENCRYPTION_KEY`, `STRIPE_TEST_SECRET_KEY`) are **Needs confirmation** and are not in the current `.env`. **Needs confirmation:** the complete required variable list, exact values and which ones are needed for the first local run.
+   - **Why:** these variables connect the app to the database, AI models and outside tools.
+3. **Configure the live host later:** set variables in the host's dashboard, not in a committed file. Check that the settings show the required names and the repository contains no values.
+   - **Why:** secret values must not be stored in GitHub or a committed file.
+4. **Never expose secrets:** never paste keys into chat, the README, source code, GitHub, screenshots or videos. Check that no secret appears in the repo or a shared screen.
+   - **Why:** the Day 1 ground rules require this, and leaked keys can expose agency data.
 
-2. **Set the variable names**
-   - **What should I do?** Use the variable names listed in this README's Environment variables section. Fill in values locally only. The current local `.env` contains only `DATABASE_URL` and `OPENROUTER_API_KEY`. The other names (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `TOKEN_ENCRYPTION_KEY`, `STRIPE_TEST_SECRET_KEY`) are planned and marked **Needs confirmation** - they are not in the current `.env`.
-   - **Why do I need to do it?** These variables connect the app to the database, AI models and outside tools.
-   - **How can I check whether it worked?** The app starts without errors about missing settings. **Needs confirmation:** the complete list of required variable names, the exact values and which ones are needed for the first local run.
+### 7. How to run the project
 
-3. **Configure the live host later**
-   - **What should I do?** When you deploy, set the variables in the live host's dashboard, not in a committed file.
-   - **Why do I need to do it?** Secret values must not be stored in GitHub or in a committed file.
-   - **How can I check whether it worked?** The live host's environment settings show the required variable names, and the repository still contains no secret values.
-
-4. **Never expose secrets**
-   - **What should I do?** Never paste real keys into chat, the README, source code or GitHub. Never show keys in screenshots, screen recordings or videos.
-   - **Why do I need to do it?** Document 0 requires this, and leaked keys can expose the agency's data.
-   - **How can I check whether it worked?** You can confirm no secret appears in the repository or in your shared screen.
-
-### 7. Consulto and TaskBoard connection
-
-Consulto and TaskBoard are two separate apps with two separate PostgreSQL databases. They communicate in two directions:
-
-- **API (Consulto asks TaskBoard):** Consulto sends a direct request to a TaskBoard endpoint and gets an answer. Examples from the design: get projects, get tasks, create a project, update a task, add a comment.
-- **Webhook (TaskBoard tells Consulto):** when something happens in TaskBoard (for example a new project, a task change or a client comment), TaskBoard sends an automatic message to a Consulto URL.
-
-Planned handling rules (design only for now - **Needs confirmation** in code):
-- **Authentication:** each request carries a signature or token; the receiver rejects anything that fails the check.
-- **Duplicate prevention:** every event has a unique `event_id`; if it is already stored, the repeat is ignored.
-- **Retries:** if delivery fails, retry a few times with growing gaps, then mark it Failed for an admin to retry.
-- **Delivery history:** every send is logged (`Webhook_Logs` in TaskBoard) with request details, response status, attempt count and delivery status.
-- **Backup:** a scheduled daily check compares TaskBoard changes with Consulto records and fills any gaps.
-
-- **What should I do?** Set up the connection only after both apps are implemented and both databases exist. Keep the planned rules above in mind.
-- **Why do I need to do it?** Consulto must receive TaskBoard updates once, even if a message is delayed or repeated.
-- **How can I check whether it worked?** You can confirm the connection settings point to the correct app URLs and that no real secret value is written in a committed file. **Needs confirmation:** the exact endpoints, webhook event list, authentication setup and where each secret is stored.
-
-### 8. How to run the project
-
-1. **Start Consulto (after application code is available)**
-   - **What should I do?** In the Consulto project folder, run the start command defined by the project.
-   - **Why do I need to do it?** This starts the Consulto web server so you can open it in a browser.
-   - **How can I check whether it worked?** The terminal shows a local web address and the app page loads in your browser without a server crash. **Needs confirmation:** the start command, project folder, local URL and port.
-
-2. **Start TaskBoard (after TaskBoard code is available)**
-   - **What should I do?** Open TaskBoard's own folder or repository and run its start command. TaskBoard is not in this repository.
-   - **Why do I need to do it?** TaskBoard is a separate application and needs its own running server.
-   - **How can I check whether it worked?** TaskBoard's page loads in your browser and you can log in with a test account. **Needs confirmation:** TaskBoard's repository location, start command, URL and port.
-
-3. **Open both apps**
-   - **What should I do?** Open the Consulto URL and the TaskBoard URL in your browser.
-   - **Why do I need to do it?** This confirms both apps are running before you test the link between them.
-   - **How can I check whether it worked?** Both pages load, and neither terminal shows a database-connection error. **Needs confirmation:** the exact URLs and ports.
-
-### 9. How to test everything
-
-Follow the ground rules during every test: test data only, Stripe test mode only, and no email may reach a real person.
-
-1. **Check each app by itself**
-   - **What should I do?** Open Consulto and TaskBoard in your browser, sign in with a test account and check the terminal logs for errors.
-   - **Why do I need to do it?** It confirms the basics work before you test the connection.
-   - **How can I check whether it worked?** Both apps load, you can sign in with a test account, and the terminals show no database-connection errors. **Needs confirmation:** URLs, ports, login details and whether test accounts exist yet.
-
-2. **Test Consulto and TaskBoard talking to each other**
-   - **What should I do?** Start both apps. Make Consulto reachable from TaskBoard. While testing on your laptop, expose Consulto with a secure tunnel (a temporary public link to your local server) and put that URL in TaskBoard's webhook settings. Then add a comment in TaskBoard.
-   - **Why do I need to do it?** This proves the API and webhook link works.
-   - **How can I check whether it worked?** Consulto records the new comment exactly once, not twice. **Needs confirmation:** the tunnel tool and command, TaskBoard's webhook settings location and the exact webhook URL format.
-
-3. **Test duplicate and retry safety**
-   - **What should I do?** Send the same event again and confirm it is not stored twice. Then stop Consulto, add a comment in TaskBoard, restart Consulto, and check whether the retry or daily backup check picks it up.
-   - **Why do I need to do it?** It checks the planned duplicate-prevention, retry and backup rules.
-   - **How can I check whether it worked?** No duplicate record is created, and the missed event is picked up after restart. **Needs confirmation:** whether retry and daily backfill are implemented in code.
-
-4. **Check the safety rules**
-   - **What should I do?** Confirm you used only test inboxes, test meetings and test clients, and that Stripe is in test mode.
-   - **Why do I need to do it?** Document 0 requires this so testing cannot contact real people or take real payments.
-   - **How can I check whether it worked?** No real person received an email, and no live payment was made.
-
-### 10. Problems or details that still need confirmation
-
-These items cannot be verified from this repository yet. Do not guess them; replace them with real values from the project files once available.
-
-- The repository has no application code, package file, start script or migration files yet.
-- The exact repository URL, the real project folder name and TaskBoard's repository location.
-- The language runtime (Node.js and/or Python) and required version numbers.
-- The install command, start commands and ports for Consulto and TaskBoard.
-- The real PostgreSQL host, port, database names, owners and creation commands for both apps.
-- The migration tool, migration commands and migration files for both apps.
-- The complete list of required environment variable names and their values (only `DATABASE_URL` and `OPENROUTER_API_KEY` are present in the current local `.env`).
-- Whether `.env.example` will exist and what it will contain.
-- How Fathom, Zoom, Google Calendar, Google Sheets and email provider credentials are configured.
-- The secure tunnel tool and command, TaskBoard's webhook settings location and the exact webhook URL format.
-- Whether webhook retry, daily backfill, RLS policies and the unique constraint on `emails.message_id` are implemented in code and migrations.
-- AI model names must be checked against today's model list and must match the real code/configuration before they are treated as final.
+1. **Start Consulto (after code is available):** in the Consulto project folder, run the project start command. **Needs confirmation:** command, folder, local URL and port.
+   - **Why:** this starts the Consulto web server.
+   - **How can I check whether it worked?** The terminal shows a local web address and the app loads in the browser without a server crash.
+2. **Start TaskBoard (after code is available):** open TaskBoard's own folder or repository and run its start command. TaskBoard is not in this repository. **Needs confirmation:** its repository location, start command, URL and port.
+   - **Why:** TaskBoard is a separate app and needs its own running server.
+   - **How can I check whether it worked?** The page loads and you can log in with a test account.
+3. **Open both apps:** open both URLs in the browser. **Needs confirmation:** the exact URLs and ports.
+   - **Why:** this confirms both apps are running.
+   - **How can I check whether it worked?** Both pages load and neither terminal shows a database-connection error.
 
 ## Ground rules
 
