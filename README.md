@@ -4,21 +4,21 @@
 
 Consulto is an AI helper for a small software agency (about six people). It handles the agency's day-to-day work: reading incoming email, spotting new leads, reading meeting transcripts, drafting the scope of work, making estimates, sending follow-ups and invoices, and learning from the team's corrections so it needs fewer fixes over time.
 
-TaskBoard is a second, separate application that runs the actual project once a client says yes. It keeps projects, tasks, comments, attachments and webhooks.
+Consulto integrates with an existing project-management application so a client project can move into delivery once a client says yes. That application is external to Consulto and is not built or managed in this repository.
 
-The two apps are separate because they do different jobs and change at different speeds. Consulto is about sales and planning; TaskBoard is about delivery. Keeping them apart means each can be built, deployed and tested on its own, and a problem in one does not take down the other.
+Consulto is about sales and planning; the project-management application is about delivery. Keeping them separate lets Consulto focus on its own job and connect to a system the agency already uses.
 
-They work together in two directions:
+Consulto connects to that existing application in two directions:
 
-- Consulto calls TaskBoard over its API (for example, to create a project or post a reply).
-- TaskBoard calls Consulto over webhooks when something happens (for example, a new client comment), so Consulto does not have to keep asking.
+- Consulto calls the project-management application's API (for example, to create a project or post a reply).
+- The project-management application sends webhooks to Consulto when something happens (for example, a new client comment), so Consulto does not have to keep asking.
 
 ### What is built today and what is planned
 
 - **Documentation:** this README is the current work product.
 - **Database tables:** the "Built" list further down names 18 tables for the Consulto database. This repository has no migration files, so those tables cannot be verified from here - **Needs confirmation**.
 - **Application features:** none are present in this repository yet. All feature behaviour described here is planned, not implemented.
-- **To build:** the "To build" tables below, plus the plan-only parts (estimates and proposals, rules, the chat agent, payments and project start, cost and quality) and the whole of TaskBoard.
+- **To build:** the "To build" tables below, plus the plan-only parts (estimates and proposals, rules, the chat agent, payments and project start, cost and quality). Consulto's integration with an existing project-management application is also planned; that application is external and is not built in this repository.
 
 ## Tools
 
@@ -49,11 +49,9 @@ They work together in two directions:
 
 ## Environment variables
 
-List names only. Never commit real values. Keep each app's names in that app's own local `.env` file (already ignored by its `.gitignore`) or in its host's environment settings.
+List names only. Never commit real values. Keep the names in Consulto's local `.env` file (already ignored by `.gitignore`) or in the host's environment settings.
 
 ### Consulto environment variables
-
-These names are for Consulto only. The current local `.env` in this repository belongs to Consulto.
 
 | Variable | Where it is used | Notes |
 |----------|------------------|-------|
@@ -75,42 +73,31 @@ How to configure Consulto variables safely:
 
 The current local `.env` contains only `DATABASE_URL` and `OPENROUTER_API_KEY`. The other Consulto names are planned and marked Needs confirmation.
 
-### TaskBoard environment variables
+## How Consulto Integrates with an Existing Project-Management Application
 
-TaskBoard is a separate application and has its own environment configuration. No TaskBoard source code, `.env`, `.env.example` or TaskBoard documentation is available in this repository, so no TaskBoard environment variable names can be confirmed.
+**APIs (Consulto calls the project-management application).** Consulto sends a request to the application's API and gets an answer. Examples from the design: get projects, get tasks, create a project, update a task, add a comment. **Needs confirmation:** the provider, API endpoints, request formats and authentication setup.
 
-- **Confirmed TaskBoard variable names:** none found in the available project files.
-- **Needs confirmation:** the complete list of TaskBoard environment variable names, what each is used for, whether each is server-only or client-side, and which ones are required for the first local run.
-- **Needs confirmation:** whether TaskBoard has an `.env.example`, what it contains, and where TaskBoard's local environment file lives and what it is called.
-- **Needs confirmation:** where the TaskBoard live host's environment variables are configured.
-
-Do not reuse Consulto variable names for TaskBoard unless TaskBoard's own files or documentation confirm them. Configure TaskBoard's values only in its own local environment file or its live host's dashboard, never in a committed file.
-
-## How Consulto and TaskBoard Connect
-
-**APIs (Consulto asks TaskBoard).** Consulto sends a request to a TaskBoard endpoint and gets an answer. Examples from the design: get projects, get tasks, create a project, update a task, add a comment.
-
-**Webhooks (TaskBoard tells Consulto).** When something happens in TaskBoard (a project is created, a task changes, a client comments), TaskBoard sends an HTTP request to a Consulto URL. Consulto does not need to keep asking.
+**Webhooks (the project-management application notifies Consulto).** When something happens in that application (a project is created, a task changes, a client comments), it sends an HTTP request to a Consulto URL. Consulto does not need to keep asking. **Needs confirmation:** the provider, webhook event list and exact webhook URL format.
 
 Planned handling rules (design only for now - **Needs confirmation** in code):
 
 - **Authentication:** each request carries a signature or token; the receiver rejects anything that fails the check.
 - **Duplicate prevention:** every event has a unique `event_id`; if it is already stored, the repeat is ignored.
 - **Retries:** if delivery fails, retry a few times with growing gaps, then mark it Failed for an admin to retry.
-- **Delivery history:** every send is logged (`Webhook_Logs` in TaskBoard) with request details, response status, attempt count and delivery status.
-- **Backup:** a scheduled daily check compares TaskBoard changes with Consulto records and fills any gaps.
+- **Delivery history:** every send is logged with request details, response status, attempt count and delivery status. **Needs confirmation:** where delivery history is stored.
+- **Backup:** a scheduled daily check compares project-management application changes with Consulto records and fills any gaps.
 
 ## Consulto Setup
 
-> **Read this first.** This section sets up Consulto only. This repository currently contains documentation only (`README.md`, `.env` and `.gitignore`); there is no Consulto application code, package file, start script or migration file yet. Replace **Needs confirmation** with real values once those files are available. Never commit or share real secrets. For the separate app and its own database, follow [TaskBoard Setup](#taskboard-setup).
+> **Read this first.** This section sets up Consulto only. This repository currently contains documentation only (`README.md`, `.env` and `.gitignore`); there is no Consulto application code, package file, start script or migration file yet. Replace **Needs confirmation** with real values once those files are available. Never commit or share real secrets.
 
 ### 1. What we are setting up
 
-Consulto is an AI helper for the small software agency (sales and planning). TaskBoard is a separate application that runs the project (delivery). Each app has its own PostgreSQL database, and they talk through APIs and webhooks.
+Consulto is an AI helper for the small software agency (sales and planning). It integrates with an existing project-management application for delivery through APIs and webhooks. That application is external and is not set up or built in this repository.
 
-- **What should I do?** Treat them as two separate apps with two separate databases.
-- **Why do I need to do it?** One app or database must not replace the other.
-- **How can I check whether it worked?** You can explain that Consulto calls TaskBoard through an API, and TaskBoard notifies Consulto through webhooks.
+- **What should I do?** Set up Consulto and plan its connection to the existing project-management application.
+- **Why do I need to do it?** Consulto handles sales and planning, while the existing application handles delivery. Consulto must not replace it or build a second copy.
+- **How can I check whether it worked?** You can explain that Consulto calls the external application through its API and receives updates through webhooks. **Needs confirmation:** which project-management application is used and how the integration is configured.
 
 ### 2. What we need before starting
 
@@ -130,7 +117,7 @@ Consulto is an AI helper for the small software agency (sales and planning). Tas
 1. **Install Git:** install from the official site and reopen the terminal. Check with `git --version`. It should print a version.
    - **Why:** Git downloads the project and tracks changes.
 2. **Install PostgreSQL:** install from the official site or use a confirmed PostgreSQL service. Check with `psql --version`. It should print a version. **Needs confirmation:** the required PostgreSQL version and the live-link host.
-   - **Why:** PostgreSQL is the only allowed database for both apps.
+   - **Why:** PostgreSQL is the only allowed database for Consulto.
 3. **Install the runtime:** install the language runtime the app uses (for example Node.js or Python). **Needs confirmation:** the runtime and its version. The mentions of `node_modules/` and `__pycache__/` in `.gitignore` do not confirm it.
    - **Why:** the app code cannot run without its runtime.
 4. **Install VS Code:** install from the official site, then open its terminal from Terminal > New Terminal.
@@ -154,7 +141,7 @@ Consulto is an AI helper for the small software agency (sales and planning). Tas
 
 ### 5. Database setup
 
-Consulto uses its own PostgreSQL database. TaskBoard is a separate application with its own separate PostgreSQL database; do not put both apps in one database. TaskBoard's database setup is covered in [TaskBoard Setup](#taskboard-setup).
+Consulto uses its own PostgreSQL database. The external project-management application is separate and is not set up or stored in this repository.
 
 1. **Start PostgreSQL:** start the local service or open the hosted dashboard. Check installation with `psql --version`; this does not prove the server is running. Test the server connection once confirmed details are available. The current local `DATABASE_URL` uses host `aws-0-ap-south-1.pooler.supabase.com`. **Needs confirmation:** port, username and authentication method.
    - **Why:** the database must be running before Consulto can connect.
@@ -179,113 +166,11 @@ Environment variables are named settings the app reads at run time. This section
 
 ### 7. How to run the project
 
-This section runs Consulto only. Start and verify TaskBoard using [TaskBoard Setup](#taskboard-setup), then check both apps together there.
+This section runs Consulto only. The external project-management application is set up and run separately.
 
 1. **Start Consulto (after code is available):** in the Consulto project folder, run the Consulto start command. **Needs confirmation:** command, folder, local URL and port.
    - **Why:** this starts the Consulto web server.
    - **How can I check whether it worked?** The terminal shows a local web address and the Consulto page loads in the browser without a server crash or database-connection error.
-
-## TaskBoard Setup
-
-> **Read this first.** TaskBoard is a separate application and is not part of this Consulto repository. No TaskBoard source code, package file, start script, migration file or environment file is available here, so anything that cannot be checked is marked **Needs confirmation**. Do not guess repository URLs, runtime versions, commands, database names, ports or configuration values. Never commit or share real secrets. Follow the [Ground rules](#ground-rules) during setup and testing.
-
-### 1. What TaskBoard sets up
-
-TaskBoard is the separate application that runs project delivery after a client says yes. It keeps projects, tasks, comments, attachments, webhooks and webhook logs in its own PostgreSQL database, separate from Consulto's database. Consulto calls TaskBoard's API, and TaskBoard sends webhooks to Consulto.
-
-- **What should I do?** Set up TaskBoard as its own application in its own project folder, with its own PostgreSQL database and its own environment configuration.
-- **Why do I need to do it?** TaskBoard is separate from Consulto, so it must not share Consulto's database or replace Consulto.
-- **How can I check whether it worked?** You can explain that TaskBoard is the separate delivery app, that it uses its own PostgreSQL database, and that it connects to Consulto through APIs and webhooks.
-
-### 2. What TaskBoard needs before starting
-
-- A computer, terminal and Visual Studio Code.
-- Git and PostgreSQL. PostgreSQL is the only allowed database.
-- TaskBoard's project repository URL or location and its real folder name. **Needs confirmation:** TaskBoard repository URL or location, branch or version, and folder name.
-- TaskBoard's language runtime, required version, dependency file and install command. **Needs confirmation:** runtime, version, dependency file and install command.
-- TaskBoard's PostgreSQL connection details. **Needs confirmation:** host, port, username, authentication method, database name, database owner and exact database creation command. Do not assume TaskBoard uses Consulto's host or database `postgres`.
-- Test accounts and test-only data for TaskBoard. **Needs confirmation:** which accounts and login details are needed for the first local run.
-- Follow the [Ground rules](#ground-rules) during setup and testing.
-
-- **What should I do?** Collect only confirmed TaskBoard project and database details, plus test accounts.
-- **Why do I need to do it?** Guessing a repository, database name, command or value could connect TaskBoard to the wrong place or expose data.
-- **How can I check whether it worked?** No TaskBoard value was guessed, its database is separate from Consulto's, only test data is used, and no secret is in a repository.
-
-### 3. TaskBoard software and tools installation
-
-If you already installed Git, PostgreSQL and VS Code for Consulto Setup, verify them and skip them here. Install software unique to TaskBoard only after it is confirmed.
-
-1. **Install Git:** install from the official site and reopen the terminal. Check with `git --version`. It should print a version.
-   - **Why:** Git downloads the TaskBoard project and tracks changes.
-2. **Install PostgreSQL:** install from the official site or use a confirmed PostgreSQL service. Check with `psql --version`. It should print a version. **Needs confirmation:** the required PostgreSQL version and TaskBoard's PostgreSQL host.
-   - **Why:** PostgreSQL is the only allowed database, and TaskBoard needs its own PostgreSQL database.
-3. **Install the TaskBoard runtime:** install the language runtime TaskBoard uses once it is confirmed. **Needs confirmation:** runtime, required version, version-check command and whether TaskBoard needs more than one runtime.
-   - **Why:** TaskBoard's code cannot run without its runtime.
-   - **How can I check whether it worked?** Run the version-check command supplied for the confirmed runtime. Do not guess the command.
-4. **Install VS Code:** install from the official site, then open its terminal from Terminal > New Terminal.
-   - **Why:** VS Code lets you open TaskBoard's own folder and run commands in one place.
-5. **Check for other TaskBoard software:** **Needs confirmation:** any additional software, services or tools TaskBoard requires; none are documented in this repository.
-   - **Why:** missing a required tool stops TaskBoard from running.
-   - **How can I check whether it worked?** Compare your installed tools with TaskBoard's confirmed requirements before continuing.
-
-### 4. TaskBoard project environment
-
-1. **Get the TaskBoard project:** once its location is confirmed, clone or copy TaskBoard into its own folder on your computer and open that folder in VS Code. **Needs confirmation:** repository URL or location, branch or version, clone or copy command, and real folder name.
-   - **Why:** TaskBoard's files must be in their own folder before you can set up or run TaskBoard.
-   - **How can I check whether it worked?** Run `ls` (macOS/Linux) or `dir` (Windows) in the TaskBoard folder. You should see TaskBoard's project files, not this Consulto repository's documentation files. **Needs confirmation:** the expected TaskBoard files and folder name.
-2. **Check the TaskBoard files:** **Needs confirmation:** whether TaskBoard has application code, a dependency file, a start script, migration files and a `.gitignore` file available yet.
-   - **Why:** this shows which setup work can be done now and what waits for code.
-   - **How can I check whether it worked?** List the TaskBoard folder and compare it with the confirmed TaskBoard documentation. Do not assume this Consulto repository's files belong to TaskBoard.
-3. **Install TaskBoard libraries later:** when the code and dependency file exist, run the install command defined by the TaskBoard project in the TaskBoard folder. **Needs confirmation:** runtime, dependency file, exact install command and whether a lockfile is used. Do not guess the command.
-   - **Why:** TaskBoard needs its libraries before it can run.
-   - **How can I check whether it worked?** The install finishes without errors and the expected dependency files appear.
-4. **Keep TaskBoard secrets out of Git:** keep TaskBoard's local environment file inside the TaskBoard project folder and never commit or share its values.
-   - **Why:** the Day 1 ground rules require keys and passwords only in environment settings or encrypted in the database.
-   - **How can I check whether it worked?** **Needs confirmation:** TaskBoard's `.gitignore` excludes its environment file. Run `git status` in the TaskBoard folder and confirm the environment file is not staged.
-
-### 5. TaskBoard database setup
-
-TaskBoard is a separate application with its own PostgreSQL database. Do not put TaskBoard's tables in Consulto's database. Do not reuse Consulto's database, host or connection string for TaskBoard unless TaskBoard's own confirmed files say so.
-
-1. **Start PostgreSQL:** start the local service or open the hosted dashboard. **Needs confirmation:** whether TaskBoard uses the same running PostgreSQL server as Consulto or a different confirmed server, plus TaskBoard's host, port, username and authentication method. Check installation with `psql --version`; this does not prove the server is running. Test the TaskBoard connection once its details are confirmed.
-   - **Why:** TaskBoard's database server must be running before TaskBoard can connect.
-2. **Create the TaskBoard database:** create a separate empty PostgreSQL database for TaskBoard and confirm it appears in the database list alongside Consulto's database as a separate entry. **Needs confirmation:** the TaskBoard database name, owner, where it is created and exact creation command. Do not guess a name.
-   - **Why:** TaskBoard stores its own tables and data in its own database.
-3. **Run TaskBoard migrations later:** run TaskBoard's migration files against the TaskBoard database only. **Needs confirmation:** migration tool, exact commands, migration files and whether any migrations exist yet.
-   - **Why:** migrations create the tables TaskBoard needs. Check that the planned TaskBoard tables listed in the database schema below exist in TaskBoard's database and not in Consulto's database.
-   - **How can I check whether it worked?** **Needs confirmation:** the final TaskBoard table names, columns and schema match between the README, the migrations and the code.
-
-### 6. TaskBoard environment variables configuration
-
-TaskBoard has its own environment configuration, separate from Consulto's. No TaskBoard variable names can be confirmed from the files available in this repository. This section lists names only; never commit or display real values.
-
-1. **Locate TaskBoard's local environment file:** keep it inside the TaskBoard project folder, not in the Consulto project folder. **Needs confirmation:** whether TaskBoard has an `.env.example`, what it contains, what its local environment file is called, where it lives, and how to create it.
-   - **Why:** TaskBoard reads its local settings and secrets from its own environment file.
-   - **How can I check whether it worked?** The confirmed TaskBoard local environment file exists in the TaskBoard folder and is not staged by Git.
-2. **Use the confirmed TaskBoard names:** use only names confirmed from TaskBoard's files or documentation, then fill values locally only. **Needs confirmation:** the complete list of TaskBoard variable names, what each is used for, exact values and which ones are needed for the first local run. Do not reuse Consulto's names unless TaskBoard's files confirm them.
-   - **Why:** these variables connect TaskBoard to its database and other required services.
-   - **How can I check whether it worked?** TaskBoard starts without errors about missing settings, once the code and variables are available.
-3. **Configure the live host later:** when TaskBoard is deployed, set its variables in the live host's dashboard, not in a committed file. **Needs confirmation:** the TaskBoard live host and where its environment settings are configured.
-   - **Why:** secret values must not be stored in GitHub or a committed file.
-   - **How can I check whether it worked?** The live host's settings show the confirmed TaskBoard variable names, and the repository contains no secret values.
-4. **Never expose TaskBoard secrets:** never paste real keys into chat, the README, source code, GitHub, screenshots or videos. Check that no secret appears in TaskBoard's repository or a shared screen.
-   - **Why:** the Day 1 ground rules require this, and leaked keys can expose agency data.
-
-### 7. Run and verify TaskBoard
-
-1. **Start TaskBoard (after code is available):** in the TaskBoard project folder, run the start command defined by the TaskBoard project. **Needs confirmation:** exact start command, folder, local URL and port. Do not guess the command.
-   - **Why:** this starts TaskBoard's own web server.
-   - **How can I check whether it worked?** The terminal shows a local web address and the TaskBoard page loads in the browser without a server crash or database-connection error.
-2. **Verify TaskBoard's database and login:** open TaskBoard's local URL and sign in with a test account. Check the terminal logs for errors and confirm TaskBoard is using its own database, not Consulto's. **Needs confirmation:** the exact URL, port, login details and whether test accounts exist yet.
-   - **Why:** this confirms TaskBoard can run and reach its own PostgreSQL database.
-   - **How can I check whether it worked?** TaskBoard loads, you can sign in with a test account, and the terminal shows no database-connection errors.
-3. **Open both apps (after both are running):** open Consulto's URL and TaskBoard's URL in the browser. **Needs confirmation:** the exact URLs and ports.
-   - **Why:** this confirms the two separate apps are both running at the same time.
-   - **How can I check whether it worked?** Both pages load and neither terminal shows a database-connection error.
-4. **Test the TaskBoard to Consulto connection (after both apps are implemented and running):** start both apps. Make Consulto reachable from TaskBoard; while testing on a laptop, expose Consulto with a secure tunnel and put that URL in TaskBoard's webhook settings. Then add a test comment in TaskBoard. **Needs confirmation:** the tunnel tool and command, TaskBoard's webhook settings location, the exact webhook URL format, the webhook event list, authentication setup and where each secret is stored.
-   - **Why:** this proves TaskBoard can reach Consulto and that Consulto receives the update once.
-   - **How can I check whether it worked?** Consulto records the new comment exactly once, not twice. Also resend the same event and confirm it is not stored twice; then stop Consulto, add a test comment in TaskBoard, restart Consulto, and confirm the retry or daily backup check picks it up. **Needs confirmation:** whether webhook retry and daily backup are implemented in code.
-   - **Safety check:** use only test inboxes, test meetings and test clients. Confirm Stripe is in test mode, no real person received an email, and no live payment was made.
 
 ## Ground rules
 
@@ -336,20 +221,6 @@ TaskBoard has its own environment configuration, separate from Consulto's. No Ta
 | script_library | id, agency_id, script_name, purpose, input, output, status | Saved scripts for repeated jobs. |
 | ai_calls | id, agency_id, model_name, input_tokens, output_tokens, cost, call_date, lead_or_project_id | AI cost per lead and per project. |
 | review_requests | id, agency_id, project_completion_date, review_schedule, review_site, last_request_date, client_response | Review requests on each site. |
-
-### TaskBoard (separate database)
-
-TaskBoard is a separate database, not part of the Consulto database. Consulto reaches it through webhooks and APIs.
-
-| Table | Columns | Reason |
-|-------|---------|--------|
-| Users | user_id, full_name, email, password_hash, role | Who logs in and their role. |
-| Projects | project_id, project_name, client_id, description, status | The client's projects. |
-| Tasks | task_id, project_id, task_title, description, assigned_user, status | The work on each project. |
-| Comments | comment_id, task_id, user_id, comment_text, created_time | Client and team replies on tasks. |
-| Attachments | attachment_id, task_id, file_name, file_location | Files on tasks. |
-| Webhooks | webhook_id, destination_url, event_type, active_status | Where events are sent. |
-| Webhook_Logs | log_id, event_id, destination_url, event_type, request_details, response_status, attempt_count, last_attempt_time, delivery_status | Tracks each send and its retries. |
 
 ## Roles
 
