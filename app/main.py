@@ -2,9 +2,16 @@ from fastapi import FastAPI
 from app.leads import router as leads_router
 from app.invitations import router as invitations_router
 from app.follow_ups import router as follow_ups_router
+from app.follow_up_templates import router as follow_up_templates_router
 
 app = FastAPI()
 
 app.include_router(leads_router)
 app.include_router(invitations_router)
 app.include_router(follow_ups_router)
+app.include_router(follow_up_templates_router)
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
