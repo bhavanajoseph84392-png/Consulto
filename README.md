@@ -151,6 +151,7 @@ Consulto uses its own PostgreSQL database. The external project-management appli
 2. **Create the Consulto database:** create an empty PostgreSQL database for Consulto and confirm it appears in the database list. The name in the current local `DATABASE_URL` is `postgres`. The database owner and exact creation command are not yet specified. Do not guess a name.
    - **Why:** Consulto stores its own tables and data there.
 3. **Run Consulto migrations later:** run Consulto migrations on the Consulto database only. Run `psql "$DATABASE_URL" -f migrations/001_initial_schema.sql` on the empty database.
+Then run `psql "$DATABASE_URL" -f migrations/002_do_not_email.sql`.
    - **Why:** migrations create the tables Consulto needs. Before relying on the database, confirm they include the planned RLS policies and the unique constraint on he unique constraint on `emails` (`agency_id`, `message_id`)`.
 
 ### 6. Environment variables configuration
