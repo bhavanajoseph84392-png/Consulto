@@ -191,6 +191,8 @@ This section runs Consulto only. The external project-management application is 
 | `GET /leads/` | Returns the leads that belong to the requesting user's agency. |
 | `POST /leads/` | Creates a new lead in the requesting user's agency. Restricted to users with the `admin` or `sales` role. |
 | `PATCH /leads/{lead_id}` | Updates the status of a lead in the requesting user's agency. Restricted to users with the `admin` or `sales` role. |
+| `POST /invitations/` | Creates an invitation for an email and role in the requesting admin's agency. Restricted to users with the `admin` role. |
+| `GET /invitations/` | Lists the agency's pending invitations. Restricted to users with the `admin` role. |
 
 Each request sends a Supabase login token in the `Authorization: Bearer` header. The server looks up the user's agency and role from that token.
 
