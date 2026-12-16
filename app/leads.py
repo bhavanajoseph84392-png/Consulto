@@ -104,7 +104,7 @@ def create_lead(
 
                 # Step 1: Find the user's agency ID
                 cursor.execute(
-                    "SELECT agency_id FROM users WHERE id = %s",
+                    "SELECT agency_id, role FROM users WHERE id = %s",
                     (user_id,)
                 )
 
@@ -115,8 +115,14 @@ def create_lead(
                         status_code=404,
                         detail="User not found"
                     )
-
                 agency_id = user["agency_id"]
+                if user ["role"] not in ("admin","sales"):
+                    raise HTTPException(
+                        status_code=403,
+                        detail = "Your role is not allowed to create leads"
+                        
+                    )
+            
 
                 
                 cursor.execute(
