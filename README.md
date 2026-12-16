@@ -17,7 +17,7 @@ Consulto connects to that existing application in two directions:
 
 - **Documentation:** this README is the current work product.
 - **Database tables:** the "Built" list further down names 18 tables for the Consulto database. This repository has no migration files, so those tables cannot be verified from here.
-- **Application features:** none are present in this repository yet. All feature behaviour described here is planned, not implemented.
+- **Application features:** the leads endpoints (list, create and status update) are built and tested locally. Other features are planned, not implemented.
 - **To build:** the "To build" tables below, plus the plan-only parts (estimates and proposals, rules, the chat agent, payments and project start, cost and quality). Consulto's integration with the external project-management application is also planned.
 
 ## Tools
@@ -36,7 +36,7 @@ Consulto connects to that existing application in two directions:
 | Vercel or Render | Code | Hosts the live link. |
 | Claude Code | Development helper, not part of the app | Helps write code; not used at runtime. |
 
-> The rows above are the planned tool set. Check each one against the source code once it is added to this repository.
+> The rows above are the planned tool set. Check each one against the source code in this repository.
 
 ## AI models
 
@@ -46,7 +46,7 @@ Consulto connects to that existing application in two directions:
 | Meeting summaries and points | nvidia/nemotron-3-ultra-550b-a55b:free |
 | Draft writing | nvidia/nemotron-3.5-lightning:free |
 
-> There is no application code in this repository yet, so these names cannot be checked against the code or configuration. The ground rules say the README must match the code, so re-check these names when the code is added.
+> Application code exists in this repository, but these model names do not appear in the current code or configuration, so they cannot be checked against it yet. The ground rules say the README must match the code, so re-check these names when the AI features are added.
 
 ## Environment variables
 
@@ -74,7 +74,7 @@ How to configure Consulto variables safely:
 4. Never show keys in a screen recording or screenshot.
 5. On the live host, set the variables in the host's dashboard, not in a committed file.
 
-The current local `.env` contains only `DATABASE_URL` and `OPENROUTER_API_KEY`. The other Consulto names are planned.
+The current local `.env` contains `DATABASE_URL`, `OPENROUTER_API_KEY`, `TRELLO_API_KEY` and `TRELLO_TOKEN`. The other Consulto names are planned.
 
 ## How Consulto Integrates with an Existing Project-Management Application
 
@@ -92,7 +92,7 @@ Planned handling rules (design only for now):
 
 ## Consulto Setup
 
-> **Read this first.** This section sets up Consulto only. This repository currently contains documentation only (`README.md`, `.env` and `.gitignore`); there is no Consulto application code, package file, start script or migration file yet. Use real values once those files are available. Never commit or share real secrets.
+> **Read this first.** This section sets up Consulto only. This repository contains the README, `.gitignore`, `requirements.txt` and a FastAPI app in `app/` with the leads endpoints. Migration files are not yet in the repository. Set real values locally only. Never commit or share real secrets.
 
 ### 1. What we are setting up
 
@@ -100,21 +100,15 @@ This setup covers Consulto only. The external project-management application is 
 
 - **What should I do?** Set up Consulto and confirm the integration details in that section.
 - **Why do I need to do it?** Consulto handles sales and planning; the external application handles delivery. Setup must not create a second copy of that application.
-- **How can I check whether it worked?** Consulto runs with test data, and the integration details are confirmed or marked .
+- **How can I check whether it worked?** Consulto runs with test data.
 
 ### 2. What we need before starting
 
 - A computer, terminal and Visual Studio Code.
 - Git and PostgreSQL. PostgreSQL is the only allowed database.
-docs/project-manager-role
 - The Consulto project repository: `https://github.com/bhavanajoseph84392-png/Consulto.git`. The real folder name is not yet specified.
-- The current local `DATABASE_URL` uses host . The PostgreSQL host for the live link is not yet specified.
+- The PostgreSQL host for the live link is not yet specified.
 - Test accounts and test-only inboxes, meetings and clients. The accounts required for the first local run are not yet specified.
-
-- The Consulto project repository: `https://github.com/bhavanajoseph84392-png/Consulto.git`.  the real folder name.
-- The current local `DATABASE_URL` uses host .  the PostgreSQL host for the live link.
-- Test accounts and test-only inboxes, meetings and clients. which accounts are required for the first local run.
-main
 - Follow the [Ground rules](#ground-rules) during setup and testing.
 
 - **What should I do?** Collect only test accounts and confirm the rules.
@@ -127,7 +121,7 @@ main
    - **Why:** Git downloads the project and tracks changes.
 2. **Install PostgreSQL:** install from the official site or use a confirmed PostgreSQL service. Check with `psql --version`. It should print a version. The required PostgreSQL version and live-link host are not yet specified.
    - **Why:** PostgreSQL is the only allowed database for Consulto.
-3. **Install the runtime:** install the language runtime the app uses (for example Node.js or Python). The runtime and its version are not yet specified. The mentions of `node_modules/` and `__pycache__/` in `.gitignore` do not confirm it.
+3. **Install the runtime:** Python 3.11 (the version used in development). The libraries, including FastAPI, are listed in `requirements.txt`.
    - **Why:** the app code cannot run without its runtime.
 4. **Install VS Code:** install from the official site, then open its terminal from Terminal > New Terminal.
    - **Why:** VS Code lets you open the folder and run commands in one place.
@@ -136,12 +130,12 @@ main
 
 1. **Clone the Consulto project:** clone `https://github.com/bhavanajoseph84392-png/Consulto.git` and open its folder in VS Code.
    - **Why:** the files must be on your computer before you can work on them.
-   - **How can I check whether it worked?** Run `ls` (macOS/Linux) or `dir` (Windows). You should see `README.md` and `.gitignore`. A fresh clone may not contain `.env` because Git ignores it; create it locally as described in Section 6 if missing.
+   - **How can I check whether it worked?** Run `ls` (macOS/Linux) or `dir` (Windows). You should see `README.md`, `.gitignore`, `requirements.txt` and the `app/` folder. A fresh clone may not contain `.env` because Git ignores it; create it locally as described in Section 6 if missing.
    - The real folder name is not yet specified.
 2. **Check the current files before installing anything:** list the folder and compare it with the expected project files.
-   - **Why:** this shows which setup work can be done now and what waits for code.
-   - **How can I check whether it worked?** The folder contents match the current documented file list. The final file list will be known once the code is added.
-3. **Install libraries later:** when the code and dependency file exist, run the install command defined by the project. The dependency file, install command and runtime are not yet specified. Do not guess the command.
+   - **Why:** this shows which setup work can be done now and what is still planned.
+   - **How can I check whether it worked?** The folder contents match the current repository contents: `README.md`, `.gitignore`, `requirements.txt` and the FastAPI app in `app/`.
+3. **Install libraries:** run `pip install -r requirements.txt`.
    - **Why:** the app needs its libraries before it can run.
    - **How can I check whether it worked?** The install finishes without errors and the package files appear.
 4. **Keep secrets out of Git:** keep `.env` local and never commit or share its values.
@@ -152,12 +146,9 @@ main
 
 Consulto uses its own PostgreSQL database. The external project-management application is separate and is not set up or stored in this repository.
 
-1. **Start PostgreSQL:** start the local service or open the hosted dashboard. Check installation with `psql --version`; this does not prove the server is running. Test the server connection once confirmed details are available. The current local `DATABASE_URL` uses host . The port, username and authentication method are not yet specified.
+1. **Start PostgreSQL:** start the local service or open the hosted dashboard. Check installation with `psql --version`; this does not prove the server is running. Test the server connection once confirmed details are available. The port, username and authentication method are not yet specified.
    - **Why:** the database must be running before Consulto can connect.
- docs/project-manager-role
 2. **Create the Consulto database:** create an empty PostgreSQL database for Consulto and confirm it appears in the database list. The name in the current local `DATABASE_URL` is `postgres`. The database owner and exact creation command are not yet specified. Do not guess a name.
-2. **Create the Consulto database:** create an empty PostgreSQL database for Consulto and confirm it appears in the database list. The name in the current local `DATABASE_URL` is `postgres`.  database owner and exact creation command. Do not guess a name.
- main
    - **Why:** Consulto stores its own tables and data there.
 3. **Run Consulto migrations later:** run Consulto migrations on the Consulto database only. The migration tool, commands and files are not yet specified.
    - **Why:** migrations create the tables Consulto needs. Before relying on the database, confirm they include the planned RLS policies and the unique constraint on `emails.message_id`.
@@ -180,9 +171,9 @@ Environment variables are named settings the app reads at run time. This section
 
 This section runs Consulto only. The external project-management application is set up and run separately.
 
-1. **Start Consulto (after code is available):** in the Consulto project folder, run the Consulto start command. The command, folder, local URL and port are not yet specified.
+1. **Start Consulto:** in the Consulto project folder, run `uvicorn app.main:app --reload`. Local application address: `http://127.0.0.1:8000`. Swagger documentation: `http://127.0.0.1:8000/docs`.
    - **Why:** this starts the Consulto web server.
-   - **How can I check whether it worked?** The terminal shows a local web address and the Consulto page loads in the browser without a server crash or database-connection error.
+   - **How can I check whether it worked?** The server starts successfully and the Swagger documentation is accessible at `http://127.0.0.1:8000/docs`.
 
 ## Ground rules
 
@@ -192,6 +183,16 @@ This section runs Consulto only. The external project-management application is 
 - No email may reach a real person during testing.
 - Keys are never committed to GitHub.
 - AI model names in this README must match the code.
+
+## API Endpoints
+
+| Method and endpoint | Description |
+|-----|-------------|
+| `GET /leads/` | Returns the leads that belong to the requesting user's agency. |
+| `POST /leads/` | Creates a new lead in the requesting user's agency. Restricted to users with the `admin` or `sales` role. |
+| `PATCH /leads/{lead_id}` | Updates the status of a lead in the requesting user's agency. Restricted to users with the `admin` or `sales` role. |
+
+For now, `user_id` is sent as a query parameter. This stands in for login and will be replaced when login is built.
 
 ## Database Schema
 
@@ -236,7 +237,7 @@ This section runs Consulto only. The external project-management application is 
 
 ## Roles
 
-The design uses four roles (from the plan): `admin`, `sales`, `tech` and `project_manager`. The exact values stored in `users.role` have not been checked against the code.
+The `user_role` database enum defines four roles: `admin`, `sales`, `tech` and `project_manager`.
 
 | Role | Can view | Can change |
 |------|----------|------------|
@@ -260,4 +261,4 @@ Access is checked in the database, not only in the frontend, so a user cannot sk
 - `integrations` is limited to its owner (`user_id = auth.uid()`).
 - Secrets are encrypted in the app and never stored in plain text or committed to GitHub.
 
-The RLS rules above are the target design. Verify that the migration files contain these policies once the code is added.
+The RLS rules above are the target design. Verify that the migration files contain these policies once migration files are added to this repository.
