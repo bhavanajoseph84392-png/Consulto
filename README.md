@@ -16,7 +16,7 @@ Consulto connects to that existing application in two directions:
 ### What is built today and what is planned
 
 - **Documentation:** this README is the current work product.
-- **Database tables:** the "Built" list further down names 18 tables for the Consulto database. The schema is in `migrations/001_initial_schema.sql`. It contains all 29 tables in the database: the 18 built tables and 11 planned tables.
+- **Database tables:** the "Built" list further down names 19 tables for the Consulto database. The schema is in `migrations/001_initial_schema.sql`. It contains all 30 tables in the database: the 19 built tables and 11 planned tables.
 - **Application features:** the leads endpoints (list, create and status update) are built and tested locally. Other features are planned, not implemented.
 - **To build:** the "To build" tables below, plus the plan-only parts (estimates and proposals, rules, the chat agent, payments and project start, cost and quality). Consulto's integration with the external project-management application is also planned.
 
@@ -202,6 +202,9 @@ This section runs Consulto only. The external project-management application is 
 | `GET /follow-up-settings/` | Returns the agency's follow-up days. Restricted to users with the `admin` or `sales` role. |
 | `POST /replies/` | Records a client reply by email. Cancels that lead's scheduled follow-ups in the requesting user's agency. Any logged-in user in the agency may call it. |
 | `POST /follow-up-sender/run-due/` | Sends the agency's due follow-ups and marks them `sent`. Email sending is a stub for now and sends nothing. Restricted to users with the `admin` role. |
+| `POST /follow-up-sender/run-due/` | Sends the agency's due follow-ups and marks them `sent`. Email sending is a stub for now and sends nothing. Restricted to users with the `admin` role. |
+| `POST /do-not-email/` | Saves an email address as Do Not Email and cancels that address's scheduled follow-ups. Restricted to users with the `admin` or `sales` role. |
+
 Each request sends a Supabase login token in the `Authorization: Bearer` header. The server looks up the user's agency and role from that token.
 
 ## Database Schema
@@ -229,7 +232,11 @@ Each request sends a Supabase login token in the `Authorization: Bearer` header.
 | follow_ups | id, lead_id, proposal_sent_at, due_at, days_after, status, cancelled_reason | Scheduled follow-up emails. |
 | ai_corrections | id, agency_id, context_type, ai_output, corrected_output, corrected_by, created_at | The single place where the team's corrections are stored. Other tables link here. |
 | audit_logs | id, agency_id, user_id, action, created_at | Tracks who changed what. |
-
+| scope_of_work | id, lead_id, meeting_id, section, content, edited_by, updated_at | Current scope, section by section. |
+| follow_ups | id, lead_id, proposal_sent_at, due_at, days_after, status, cancelled_reason | Scheduled follow-up emails. |
+| do_not_email | id, agency_id, email, created_at | Addresses that must never receive follow-ups. |
+| ai_corrections | id, agency_id, context_type, ai_output, corrected_output, corrected_by, created_at | The single place where the team's corrections are stored. Other tables link here. |
+| audit_logs | id, agency_id, user_id, action, created_at | Tracks who changed what. |
 ### To build (Consulto, PostgreSQL)
 
 | Table | Columns | Reason |
@@ -271,6 +278,7 @@ Access is checked in the database, not only in the frontend, so a user cannot sk
   - `scope_of_work`, `follow_ups`: through `leads`
 - `integrations` is limited to its owner (`user_id = auth.uid()`).
 - Secrets are encrypted in the app and never stored in plain text or committed to GitHub.
+- Row-Level Security is enabled on all 30 built tables.
 
 The RLS rules above are the target design. The migration file contains these policies. Check them against this list whenever the schema changes.
 
