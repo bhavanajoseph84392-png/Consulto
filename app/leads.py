@@ -1,17 +1,20 @@
 
 import os
+from typing import Literal
+from uuid import UUID
 
 import psycopg
-from typing import  Literal
 from pydantic import BaseModel
 from dotenv import load_dotenv
-from fastapi import APIRouter, HTTPException, Query, Body
+from fastapi import APIRouter, HTTPException, Body, Depends
 from psycopg.rows import dict_row
+
+
+from app.auth import get_current_user
 
 load_dotenv()
 
 router = APIRouter(prefix="/leads", tags=["Leads"])
-
 
 
 class LeadCreate(BaseModel):
@@ -19,22 +22,31 @@ class LeadCreate(BaseModel):
     company: str
     email: str
     phone: str
-    status: str
+    status: Literal["new", "active", "client", "not_interested"]
+
 
 class LeadStatusUpdate(BaseModel):
     status: Literal["new", "active", "client", "not_interested"]
 
 
-
-
 @router.get("/")
-def get_leads(user_id: str = Query(...)):
+def get_leads(
+    current_user: dict = Depends(get_current_user)
+):
     database_url = os.getenv("DATABASE_URL")
 
     if not database_url:
         raise HTTPException(
             status_code=500,
             detail="Database configuration is missing"
+        )
+
+    agency_id = current_user["agency_id"]
+
+    if agency_id is None:
+        raise HTTPException(
+            status_code=403,
+            detail="User is not assigned to an agency"
         )
 
     try:
@@ -44,21 +56,6 @@ def get_leads(user_id: str = Query(...)):
         ) as connection:
 
             with connection.cursor() as cursor:
-                cursor.execute(
-                    "SELECT agency_id FROM users WHERE id = %s",
-                    (user_id,)
-                )
-
-                user = cursor.fetchone()
-
-                if user is None:
-                    raise HTTPException(
-                        status_code=404,
-                        detail="User not found"
-                    )
-
-                agency_id = user["agency_id"]
-
                 cursor.execute(
                     """
                     SELECT id, agency_id, full_name
@@ -71,7 +68,7 @@ def get_leads(user_id: str = Query(...)):
                 leads = cursor.fetchall()
 
         return {
-            "user_id": user_id,
+            "user_id": current_user["id"],
             "agency_id": agency_id,
             "leads": leads
         }
@@ -88,8 +85,8 @@ def get_leads(user_id: str = Query(...)):
 
 @router.post("/")
 def create_lead(
-    user_id: str = Query(...),
-    lead: LeadCreate = Body(...)
+    lead: LeadCreate = Body(...),
+    current_user: dict = Depends(get_current_user)
 ):
     database_url = os.getenv("DATABASE_URL")
 
@@ -99,6 +96,20 @@ def create_lead(
             detail="Database configuration is missing"
         )
 
+    if current_user["role"] not in ("admin", "sales"):
+        raise HTTPException(
+            status_code=403,
+            detail="Your role is not allowed to create leads"
+        )
+
+    agency_id = current_user["agency_id"]
+
+    if agency_id is None:
+        raise HTTPException(
+            status_code=403,
+            detail="User is not assigned to an agency"
+        )
+
     try:
         with psycopg.connect(
             database_url,
@@ -106,30 +117,6 @@ def create_lead(
         ) as connection:
 
             with connection.cursor() as cursor:
-
-                # Step 1: Find the user's agency ID
-                cursor.execute(
-                    "SELECT agency_id, role FROM users WHERE id = %s",
-                    (user_id,)
-                )
-
-                user = cursor.fetchone()
-
-                if user is None:
-                    raise HTTPException(
-                        status_code=404,
-                        detail="User not found"
-                    )
-                agency_id = user["agency_id"]
-                if user ["role"] not in ("admin","sales"):
-                    raise HTTPException(
-                        status_code=403,
-                        detail = "Your role is not allowed to create leads"
-                        
-                    )
-            
-
-                
                 cursor.execute(
                     """
                     INSERT INTO leads
@@ -167,6 +154,7 @@ def create_lead(
             "message": "Lead created successfully",
             "lead": new_lead
         }
+
     except HTTPException:
         raise
 
@@ -181,11 +169,13 @@ def create_lead(
             status_code=500,
             detail="Database insert failed"
         )
+
+
 @router.patch("/{lead_id}")
 def update_lead_status(
-    lead_id: str,
-    user_id: str = Query(...),
-    update: LeadStatusUpdate = Body(...)
+    lead_id: UUID,
+    update: LeadStatusUpdate = Body(...),
+    current_user: dict = Depends(get_current_user)
 ):
     database_url = os.getenv("DATABASE_URL")
 
@@ -195,31 +185,27 @@ def update_lead_status(
             detail="Database configuration is missing"
         )
 
+    if current_user["role"] not in ("admin", "sales"):
+        raise HTTPException(
+            status_code=403,
+            detail="Your role is not allowed to update leads"
+        )
+
+    agency_id = current_user["agency_id"]
+
+    if agency_id is None:
+        raise HTTPException(
+            status_code=403,
+            detail="User is not assigned to an agency"
+        )
+
     try:
         with psycopg.connect(
             database_url,
             row_factory=dict_row
         ) as connection:
+
             with connection.cursor() as cursor:
-
-                cursor.execute(
-                    "SELECT agency_id, role FROM users WHERE id = %s",
-                    (user_id,)
-                )
-                user = cursor.fetchone()
-
-                if user is None:
-                    raise HTTPException(
-                        status_code=404,
-                        detail="User not found"
-                    )
-
-                if user["role"] not in ("admin", "sales"):
-                    raise HTTPException(
-                        status_code=403,
-                        detail="Your role is not allowed to update leads"
-                    )
-
                 cursor.execute(
                     """
                     UPDATE leads
@@ -227,8 +213,9 @@ def update_lead_status(
                     WHERE id = %s AND agency_id = %s
                     RETURNING id, agency_id, full_name, status
                     """,
-                    (update.status, lead_id, user["agency_id"])
+                    (update.status, lead_id, agency_id)
                 )
+
                 updated_lead = cursor.fetchone()
 
                 if updated_lead is None:
@@ -244,6 +231,7 @@ def update_lead_status(
 
     except HTTPException:
         raise
+
     except psycopg.Error:
         raise HTTPException(
             status_code=500,
