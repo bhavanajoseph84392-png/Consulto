@@ -17,7 +17,7 @@ Consulto connects to that existing application in two directions:
 
 - **Documentation:** this README is the current work product.
 - **Database tables:** the "Built" list further down names 19 tables for the Consulto database. The schema is in `migrations/001_initial_schema.sql`. It contains all 30 tables in the database: the 19 built tables and 11 planned tables.
-- **Application features:** the leads endpoints (list, create and status update) are built and tested locally. Other features are planned, not implemented.
+- **Application features:** built and tested locally: leads (list, create, status update), invitations, follow-ups (schedule and stop), follow-up templates and settings, replies, and Do Not Email. The follow-up sender is a stub that prints the email and sends nothing. Everything else is planned, not implemented.
 - **To build:** the "To build" tables below, plus the plan-only parts (estimates and proposals, rules, the chat agent, payments and project start, cost and quality). Consulto's integration with the external project-management application is also planned.
 
 ## Tools
@@ -150,9 +150,16 @@ Consulto uses its own PostgreSQL database. The external project-management appli
    - **Why:** the database must be running before Consulto can connect.
 2. **Create the Consulto database:** create an empty PostgreSQL database for Consulto and confirm it appears in the database list. The name in the current local `DATABASE_URL` is `postgres`. The database owner and exact creation command are not yet specified. Do not guess a name.
    - **Why:** Consulto stores its own tables and data there.
-3. **Run Consulto migrations later:** run Consulto migrations on the Consulto database only. Run `psql "$DATABASE_URL" -f migrations/001_initial_schema.sql` on the empty database.
-Then run `psql "$DATABASE_URL" -f migrations/002_do_not_email.sql`.
-   - **Why:** migrations create the tables Consulto needs. Before relying on the database, confirm they include the planned RLS policies and the unique constraint on he unique constraint on `emails` (`agency_id`, `message_id`)`.
+ 3. **Run Consulto migrations later:** run Consulto migrations on the Consulto database only. Run `psql "$DATABASE_URL" -f migrations/001_initial_schema.sql` on the empty database.
+   - Then run `psql "$DATABASE_URL" -f migrations/002_do_not_email.sql`.
+   - For Windows PowerShell, use these equivalent commands:
+
+     ```powershell
+     psql $env:DATABASE_URL -f migrations/001_initial_schema.sql
+     psql $env:DATABASE_URL -f migrations/002_do_not_email.sql
+     ```
+
+   - **Why:** migrations create the tables Consulto needs. Before relying on the database, confirm they include the planned RLS policies and the unique constraint on `emails` (`agency_id`, `message_id`).
 
 ### 6. Environment variables configuration
 
@@ -203,7 +210,6 @@ This section runs Consulto only. The external project-management application is 
 | `GET /follow-up-settings/` | Returns the agency's follow-up days. Restricted to users with the `admin` or `sales` role. |
 | `POST /replies/` | Records a client reply by email. Cancels that lead's scheduled follow-ups in the requesting user's agency. Any logged-in user in the agency may call it. |
 | `POST /follow-up-sender/run-due/` | Sends the agency's due follow-ups and marks them `sent`. Email sending is a stub for now and sends nothing. Restricted to users with the `admin` role. |
-| `POST /follow-up-sender/run-due/` | Sends the agency's due follow-ups and marks them `sent`. Email sending is a stub for now and sends nothing. Restricted to users with the `admin` role. |
 | `POST /do-not-email/` | Saves an email address as Do Not Email and cancels that address's scheduled follow-ups. Restricted to users with the `admin` or `sales` role. |
 
 Each request sends a Supabase login token in the `Authorization: Bearer` header. The server looks up the user's agency and role from that token.
@@ -229,9 +235,6 @@ Each request sends a Supabase login token in the `Authorization: Bearer` header.
 | transcripts | id, meeting_id, source, external_id, starts_at, raw_text | The full text of each meeting. |
 | meeting_points | id, meeting_id, transcript_id, category, statement, speaker, source_timestamp, status, created_at | Each point traces back to its source. |
 | budget_conflicts | id, meeting_id, zoom_value, fathom_value, final_value, status, decided_by, decided_at | Flags when sources disagree on the budget. |
-| scope_of_work | id, lead_id, meeting_id, section, content, edited_by, updated_at | Current scope, section by section. |
-| follow_ups | id, lead_id, proposal_sent_at, due_at, days_after, status, cancelled_reason | Scheduled follow-up emails. |
-| ai_corrections | id, agency_id, context_type, ai_output, corrected_output, corrected_by, created_at | The single place where the team's corrections are stored. Other tables link here. |
 | audit_logs | id, agency_id, user_id, action, created_at | Tracks who changed what. |
 | scope_of_work | id, lead_id, meeting_id, section, content, edited_by, updated_at | Current scope, section by section. |
 | follow_ups | id, lead_id, proposal_sent_at, due_at, days_after, status, cancelled_reason | Scheduled follow-up emails. |
@@ -281,5 +284,5 @@ Access is checked in the database, not only in the frontend, so a user cannot sk
 - Secrets are encrypted in the app and never stored in plain text or committed to GitHub.
 - Row-Level Security is enabled on all 30 built tables.
 
-The RLS rules above are the target design. The migration file contains these policies. Check them against this list whenever the schema changes.
+- Agency separation: row-level security is enabled on all 30 tables. The API currently also filters every query by the user's `agency_id` in code. Connecting with a non-owner database role, so that RLS is enforced for the API, is planned.
 
