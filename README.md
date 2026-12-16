@@ -16,7 +16,7 @@ Consulto connects to that existing application in two directions:
 ### What is built today and what is planned
 
 - **Documentation:** this README is the current work product.
-- **Database tables:** the "Built" list further down names 18 tables for the Consulto database. This repository has no migration files, so those tables cannot be verified from here.
+- **Database tables:** the "Built" list further down names 18 tables for the Consulto database. The schema is in `migrations/001_initial_schema.sql`. It contains all 29 tables in the database: the 18 built tables and 11 planned tables.
 - **Application features:** the leads endpoints (list, create and status update) are built and tested locally. Other features are planned, not implemented.
 - **To build:** the "To build" tables below, plus the plan-only parts (estimates and proposals, rules, the chat agent, payments and project start, cost and quality). Consulto's integration with the external project-management application is also planned.
 
@@ -92,7 +92,7 @@ Planned handling rules (design only for now):
 
 ## Consulto Setup
 
-> **Read this first.** This section sets up Consulto only. This repository contains the README, `.gitignore`, `requirements.txt` and a FastAPI app in `app/` with the leads endpoints. Migration files are not yet in the repository. Set real values locally only. Never commit or share real secrets.
+> **Read this first.** This section sets up Consulto only. This repository contains the README, `.gitignore`, `requirements.txt` and a FastAPI app in `app/` with the leads endpoints. The schema is in `migrations/001_initial_schema.sql`. Set real values locally only. Never commit or share real secrets.
 
 ### 1. What we are setting up
 
@@ -150,8 +150,8 @@ Consulto uses its own PostgreSQL database. The external project-management appli
    - **Why:** the database must be running before Consulto can connect.
 2. **Create the Consulto database:** create an empty PostgreSQL database for Consulto and confirm it appears in the database list. The name in the current local `DATABASE_URL` is `postgres`. The database owner and exact creation command are not yet specified. Do not guess a name.
    - **Why:** Consulto stores its own tables and data there.
-3. **Run Consulto migrations later:** run Consulto migrations on the Consulto database only. The migration tool, commands and files are not yet specified.
-   - **Why:** migrations create the tables Consulto needs. Before relying on the database, confirm they include the planned RLS policies and the unique constraint on `emails.message_id`.
+3. **Run Consulto migrations later:** run Consulto migrations on the Consulto database only. Run `psql "$DATABASE_URL" -f migrations/001_initial_schema.sql` on the empty database.
+   - **Why:** migrations create the tables Consulto needs. Before relying on the database, confirm they include the planned RLS policies and the unique constraint on he unique constraint on `emails` (`agency_id`, `message_id`)`.
 
 ### 6. Environment variables configuration
 
@@ -252,7 +252,7 @@ Only an admin can grant or revoke user access. Sales and tech see only their own
 
 Access is checked in the database, not only in the frontend, so a user cannot skip the screen and read another agency's rows directly.
 
-- Row-Level Security is enabled on all 18 built tables.
+- Row-Level Security is enabled on all 29 built tables.
 - Tables with `agency_id` are limited to the user's agency with `current_agency_id()`.
 - Child tables are limited through their parent row:
   - `user_inboxes`, `email_inboxes`: through `inboxes` or `emails`
@@ -261,4 +261,5 @@ Access is checked in the database, not only in the frontend, so a user cannot sk
 - `integrations` is limited to its owner (`user_id = auth.uid()`).
 - Secrets are encrypted in the app and never stored in plain text or committed to GitHub.
 
-The RLS rules above are the target design. Verify that the migration files contain these policies once migration files are added to this repository.
+The RLS rules above are the target design. The migration file contains these policies. Check them against this list whenever the schema changes.
+
