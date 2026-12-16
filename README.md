@@ -198,6 +198,10 @@ This section runs Consulto only. The external project-management application is 
 | `POST /follow-up-templates/` | Creates a follow-up email template for a day (1, 3 or 5) in the requesting admin's agency. Only one active template per day. Restricted to users with the `admin` role. |
 | `GET /follow-up-templates/` | Lists the agency's active follow-up templates. Restricted to users with the `admin` or `sales` role. |
 | `POST /follow-ups/stop/{lead_id}` | Cancels the lead's scheduled follow-ups in the requesting user's agency, saving the reason. Restricted to users with the `admin` or `sales` role. |
+| `PUT /follow-up-settings/` | Sets the agency's follow-up days (1, 3 or 5). Duplicates are removed and the list is sorted. Restricted to users with the `admin` role. |
+| `GET /follow-up-settings/` | Returns the agency's follow-up days. Restricted to users with the `admin` or `sales` role. |
+| `POST /replies/` | Records a client reply by email. Cancels that lead's scheduled follow-ups in the requesting user's agency. Any logged-in user in the agency may call it. |
+| `POST /follow-up-sender/run-due/` | Sends the agency's due follow-ups and marks them `sent`. Email sending is a stub for now and sends nothing. Restricted to users with the `admin` role. |
 Each request sends a Supabase login token in the `Authorization: Bearer` header. The server looks up the user's agency and role from that token.
 
 ## Database Schema
