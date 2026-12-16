@@ -156,9 +156,14 @@ def create_lead(
             "message": "Lead created successfully",
             "lead": new_lead
         }
-
     except HTTPException:
         raise
+
+    except psycopg.errors.UniqueViolation:
+        raise HTTPException(
+            status_code=409,
+            detail="A lead with this email already exists for your agency"
+        )
 
     except psycopg.Error:
         raise HTTPException(
