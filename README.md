@@ -192,7 +192,7 @@ This section runs Consulto only. The external project-management application is 
 | `POST /leads/` | Creates a new lead in the requesting user's agency. Restricted to users with the `admin` or `sales` role. |
 | `PATCH /leads/{lead_id}` | Updates the status of a lead in the requesting user's agency. Restricted to users with the `admin` or `sales` role. |
 
-For now, `user_id` is sent as a query parameter. This stands in for login and will be replaced when login is built.
+Each request sends a Supabase login token in the Authorization: Bearer header. The server looks up the user's agency and role from that token.
 
 ## Database Schema
 
