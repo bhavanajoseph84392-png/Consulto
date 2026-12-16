@@ -57,8 +57,8 @@ List names only. Never commit real values. Keep the names in Consulto's local `.
 | Variable | Where it is used | Notes |
 |----------|------------------|-------|
 | `DATABASE_URL` | Server | PostgreSQL connection string. Server only. Present in the current local `.env`. |
-| `SUPABASE_URL` | Server | Supabase project URL, if Supabase is used. Not in the current `.env`. |
-| `SUPABASE_ANON_KEY` | Client and server | Public Supabase key. Only safe because Row-Level Security protects the data. Not in the current `.env`. |
+| | `SUPABASE_URL` | Server | Supabase project URL, if Supabase is used. Present in the current local `.env`. |
+| | `SUPABASE_ANON_KEY` | Client and server | Public Supabase key. Only safe because Row-Level Security protects the data. Present in the current local `.env`. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server | Supabase admin key with full access. Never send it to the frontend. Not in the current `.env`. |
 | `TOKEN_ENCRYPTION_KEY` | Server | Encrypts stored inbox and integration credentials. Not in the current `.env`. |
 | `STRIPE_TEST_SECRET_KEY` | Server | Stripe test-mode key for invoices. Server only. Not in the current `.env`. |
@@ -74,7 +74,7 @@ How to configure Consulto variables safely:
 4. Never show keys in a screen recording or screenshot.
 5. On the live host, set the variables in the host's dashboard, not in a committed file.
 
-The current local `.env` contains `DATABASE_URL`, `OPENROUTER_API_KEY`, `TRELLO_API_KEY` and `TRELLO_TOKEN`. The other Consulto names are planned.
+The current local `.env` contains `DATABASE_URL`, `OPENROUTER_API_KEY`, `TRELLO_API_KEY`, `TRELLO_TOKEN`, `SUPABASE_URL` and `SUPABASE_ANON_KEY`. The other Consulto names are planned.
 
 ## How Consulto Integrates with an Existing Project-Management Application
 
@@ -192,7 +192,7 @@ This section runs Consulto only. The external project-management application is 
 | `POST /leads/` | Creates a new lead in the requesting user's agency. Restricted to users with the `admin` or `sales` role. |
 | `PATCH /leads/{lead_id}` | Updates the status of a lead in the requesting user's agency. Restricted to users with the `admin` or `sales` role. |
 
-For now, `user_id` is sent as a query parameter. This stands in for login and will be replaced when login is built.
+Each request sends a Supabase login token in the `Authorization: Bearer` header. The server looks up the user's agency and role from that token.
 
 ## Database Schema
 
