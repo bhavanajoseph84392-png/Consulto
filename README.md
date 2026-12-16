@@ -193,7 +193,8 @@ This section runs Consulto only. The external project-management application is 
 | `PATCH /leads/{lead_id}` | Updates the status of a lead in the requesting user's agency. Restricted to users with the `admin` or `sales` role. |
 | `POST /invitations/` | Creates an invitation for an email and role in the requesting admin's agency. Restricted to users with the `admin` role. |
 | `GET /invitations/` | Lists the agency's pending invitations. Restricted to users with the `admin` role. |
-
+| `POST /follow-ups/` | Schedules a follow-up for a lead in the requesting user's agency. `days_after` must be 1, 3 or 5. Restricted to users with the `admin` or `sales` role. |
+| `GET /follow-ups/` | Lists the agency's follow-ups. Optional `lead_id` filter. Restricted to users with the `admin` or `sales` role. |
 Each request sends a Supabase login token in the `Authorization: Bearer` header. The server looks up the user's agency and role from that token.
 
 ## Database Schema
@@ -202,6 +203,7 @@ Each request sends a Supabase login token in the `Authorization: Bearer` header.
 
 | Table | Columns | Reason |
 |-------|---------|--------|
+`follow_ups.status` allows `scheduled`, `sent` and `cancelled`. Sending emails is not built yet.
 | agencies | id, name, plan, created_at | Each agency is a separate tenant. |
 | users | id, agency_id, full_name, email, phone, role, created_at | People who log in and their role. |
 | invitations | id, agency_id, email, role, token_hash, invited_by, expires_at, used_at, created_at | Pending invites that grant access. |
