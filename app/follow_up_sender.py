@@ -19,8 +19,7 @@ def require_admin(current_user: dict = Depends(get_current_user)) -> dict:
 
 
 def send_email_stub(to_email: str, subject: str, body: str) -> None:
-    # Test stub: sends nothing. It only prints the message.
-    # Replace with the Gmail sender once a test inbox is connected.
+   
     print(f"[STUB EMAIL] to={to_email} subject={subject!r} body={body!r}")
 
 
@@ -31,8 +30,8 @@ def run_due_follow_ups(current_user: dict = Depends(require_admin)):
     skipped = []
 
     with get_conn() as conn, conn.cursor() as cur:
-        # Only follow-ups still "scheduled" are picked up. A reply
-        # cancels a follow-up right away, so replied leads never appear here.
+        # Skip follow-ups that are not scheduled or not due yet, and skip
+        # any lead whose email is on the Do Not Email list.
         cur.execute(
             """
             SELECT f.id, f.days_after, l.email
@@ -41,6 +40,11 @@ def run_due_follow_ups(current_user: dict = Depends(require_admin)):
             WHERE l.agency_id = %s
               AND f.status = 'scheduled'
               AND f.due_at <= now()
+              AND NOT EXISTS (
+                SELECT 1 FROM public.do_not_email AS d
+                WHERE d.agency_id = l.agency_id
+                  AND d.email = lower(l.email)
+              )
             ORDER BY f.due_at
             """,
             (agency_id,),
