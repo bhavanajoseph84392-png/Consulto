@@ -76,3 +76,44 @@ def list_follow_ups(lead_id: Optional[UUID] = None, current_user: dict = Depends
         columns = [col.name for col in cur.description]
 
     return {"follow_ups": [dict(zip(columns, row)) for row in rows]}
+class FollowUpStop(BaseModel):
+    reason: Literal[
+        "client_replied",
+        "client_interested",
+        "client_not_interested",
+        "client_asked_to_stop",
+        "lead_converted",
+        "admin_stopped",
+    ] = "client_replied"
+
+
+@router.post("/stop/{lead_id}")
+def stop_follow_ups(
+    lead_id: UUID,
+    body: FollowUpStop,
+    current_user: dict = Depends(require_sales_or_admin),
+):
+    with get_conn() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT 1 FROM public.leads WHERE id = %s AND agency_id = %s",
+            (lead_id, current_user["agency_id"]),
+        )
+        if cur.fetchone() is None:
+            raise HTTPException(status_code=404, detail="Lead not found in your agency")
+
+        cur.execute(
+            """
+            UPDATE public.follow_ups AS f
+            SET status = 'cancelled', cancelled_reason = %s
+            FROM public.leads AS l
+            WHERE f.lead_id = l.id
+              AND l.agency_id = %s
+              AND f.lead_id = %s
+              AND f.status = 'scheduled'
+            RETURNING f.id
+            """,
+            (body.reason, current_user["agency_id"], lead_id),
+        )
+        cancelled_ids = [row[0] for row in cur.fetchall()]
+
+    return {"cancelled_count": len(cancelled_ids), "cancelled_ids": cancelled_ids}
