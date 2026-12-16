@@ -16,9 +16,9 @@ Consulto connects to that existing application in two directions:
 ### What is built today and what is planned
 
 - **Documentation:** this README is the current work product.
-- **Database tables:** the "Built" list further down names 19 tables for the Consulto database. The schema is in `migrations/001_initial_schema.sql`. It contains all 30 tables in the database: the 19 built tables and 11 planned tables.
-- **Application features:** built and tested locally: leads (list, create, status update), invitations, follow-ups (schedule and stop), follow-up templates and settings, replies, and Do Not Email. The follow-up sender is a stub that prints the email and sends nothing. Everything else is planned, not implemented.
-- **To build:** the "To build" tables below, plus the plan-only parts (estimates and proposals, rules, the chat agent, payments and project start, cost and quality). Consulto's integration with the external project-management application is also planned.
+- **Database tables:** the migrations define 30 tables in total: 29 in `migrations/001_initial_schema.sql` and the Do Not Email table in `migrations/002_do_not_email.sql`. The schema tables are classified below by feature status; a table existing in a migration does not mean its application feature is complete.
+- **Application features:** implemented in the current FastAPI app: leads (list, create, status update), invitations, follow-ups (schedule and stop), follow-up templates and settings, recording a client reply through the API, and Do Not Email. The follow-up sender is still a stub: it prints the email details and does not send email.
+- **To build:** estimates and proposals, rules and lessons, the chat agent, payments and project start, cost and quality features. Consulto's integration with the external project-management application is also planned.
 
 ## Tools
 
@@ -50,31 +50,26 @@ Consulto connects to that existing application in two directions:
 
 ## Environment variables
 
-List names only. Never commit real values. Keep the names in Consulto's local `.env` file (already ignored by `.gitignore`) or in the host's environment settings.
+The repository's `.env.example` currently lists these names. Keep real values in your local `.env` file or the deployment host's secret settings; never commit them.
 
-### Consulto environment variables
+| Variable | Use in the current app |
+|----------|------------------------|
+| `DATABASE_URL` | PostgreSQL connection used by the FastAPI database code. |
+| `SUPABASE_URL` | Supabase Auth URL used to validate login tokens. |
+| `SUPABASE_ANON_KEY` | Public/anon key placeholder in the example file; the current FastAPI authentication code validates JWTs through the Supabase JWKS endpoint. |
+| `OPENROUTER_API_KEY` | Reserved for planned AI functionality; the current implemented API routes do not call OpenRouter. |
+| `TRELLO_API_KEY` | Reserved for the planned Trello integration. |
+| `TRELLO_TOKEN` | Reserved for the planned Trello integration. |
 
-| Variable | Where it is used | Notes |
-|----------|------------------|-------|
-| `DATABASE_URL` | Server | PostgreSQL connection string. Server only. Present in the current local `.env`. |
-| | `SUPABASE_URL` | Server | Supabase project URL, if Supabase is used. Present in the current local `.env`. |
-| | `SUPABASE_ANON_KEY` | Client and server | Public Supabase key. Only safe because Row-Level Security protects the data. Present in the current local `.env`. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server | Supabase admin key with full access. Never send it to the frontend. Not in the current `.env`. |
-| `TOKEN_ENCRYPTION_KEY` | Server | Encrypts stored inbox and integration credentials. Not in the current `.env`. |
-| `STRIPE_TEST_SECRET_KEY` | Server | Stripe test-mode key for invoices. Server only. Not in the current `.env`. |
-| `TRELLO_API_KEY` | Server | Trello API key. Must be configured in the local `.env`; never commit it to GitHub. |
-| `TRELLO_TOKEN` | Server | Trello token. Must be configured in the local `.env`; never commit it to GitHub. |
-| `OPENROUTER_API_KEY` | Server | Calls the OpenRouter AI models. Present in the current local `.env`. |
+The current sender implementation does not use Gmail SMTP credentials. Do not add Gmail sender settings or describe email delivery as implemented until the code is changed and tested.
 
-How to configure Consulto variables safely:
+How to configure variables safely:
 
-1. Create the local file from the example: `copy .env.example .env` on Windows, or `cp .env.example .env` on macOS/Linux. Check whether `.env.example` exists yet.
-2. Fill in each value locally. Never paste real keys into chat, the README, source code or GitHub.
-3. Keep `.env` out of Git - it is already listed in `.gitignore`.
+1. Create the local file from the example: `copy .env.example .env` on Windows, or `cp .env.example .env` on macOS/Linux.
+2. Fill in real values locally. Never paste keys or passwords into chat, the README, source code or GitHub.
+3. Keep `.env` out of Git; it is listed in `.gitignore`.
 4. Never show keys in a screen recording or screenshot.
-5. On the live host, set the variables in the host's dashboard, not in a committed file.
-
-The current local `.env` contains `DATABASE_URL`, `OPENROUTER_API_KEY`, `TRELLO_API_KEY`, `TRELLO_TOKEN`, `SUPABASE_URL` and `SUPABASE_ANON_KEY`. The other Consulto names are planned.
+5. On the live host, set variables in the host's dashboard, not in a committed file.
 
 ## How Consulto Integrates with an Existing Project-Management Application
 
@@ -148,37 +143,30 @@ Consulto uses its own PostgreSQL database. The external project-management appli
 
 1. **Start PostgreSQL:** start the local service or open the hosted dashboard. Check installation with `psql --version`; this does not prove the server is running. Test the server connection once confirmed details are available. The port, username and authentication method are not yet specified.
    - **Why:** the database must be running before Consulto can connect.
-2. **Create the Consulto database:** create an empty PostgreSQL database for Consulto and confirm it appears in the database list. The name in the current local `DATABASE_URL` is `postgres`. The database owner and exact creation command are not yet specified. Do not guess a name.
+2. **Create or select the Consulto PostgreSQL database:** use the database referenced by your local `DATABASE_URL`. The current repository does not prescribe a separate database name or owner; do not assume that the database named `postgres` is a newly created Consulto database.
    - **Why:** Consulto stores its own tables and data there.
- fix/readme-cleanup
- 3. **Run Consulto migrations later:** run Consulto migrations on the Consulto database only. Run `psql "$DATABASE_URL" -f migrations/001_initial_schema.sql` on the empty database.
-   - Then run `psql "$DATABASE_URL" -f migrations/002_do_not_email.sql`.
-   - For Windows PowerShell, use these equivalent commands:
+3. **Apply the migrations in order:** run both migration files against the same Consulto database. These commands are examples; confirm the target database before executing them.
 
-     ```powershell
-     psql $env:DATABASE_URL -f migrations/001_initial_schema.sql
-     psql $env:DATABASE_URL -f migrations/002_do_not_email.sql
-     ```
+   macOS/Linux:
+   ```bash
+   psql "$DATABASE_URL" -f migrations/001_initial_schema.sql
+   psql "$DATABASE_URL" -f migrations/002_do_not_email.sql
+   ```
 
-   - **Why:** migrations create the tables Consulto needs. Before relying on the database, confirm they include the planned RLS policies and the unique constraint on `emails` (`agency_id`, `message_id`).
+   Windows PowerShell:
+   ```powershell
+   psql $env:DATABASE_URL -f migrations/001_initial_schema.sql
+   psql $env:DATABASE_URL -f migrations/002_do_not_email.sql
+   ```
 
-3. **Run Consulto migrations later:** run Consulto migrations on the Consulto database only. Run `psql "$DATABASE_URL" -f migrations/001_initial_schema.sql` on the empty database.
-Then run `psql "$DATABASE_URL" -f migrations/002_do_not_email.sql`.
+   - **Why:** the first migration creates the initial 29 tables and their RLS configuration; the second adds the `do_not_email` table, its unique constraint on `(agency_id, email)`, and its RLS policy. The initial migration also defines the unique constraint on `emails(agency_id, message_id)`.
 
-For Windows PowerShell, use these equivalent commands:
-
-powershell
-psql $env:DATABASE_URL -f migrations/001_initial_schema.sql
-psql $env:DATABASE_URL -f migrations/002_do_not_email.sql
-
-   - **Why:** migrations create the tables Consulto needs. Before relying on the database, confirm they include the planned RLS policies and the unique constraint on `emails` (`agency_id`, `message_id`)`.
- main
 
 ### 6. Environment variables configuration
 
 Environment variables are named settings the app reads at run time. This section lists names only. Never commit or display real values.
 
-1. **Create `.env` locally:** create or edit `.env` next to `README.md`, copy `.env.example` if it exists, and keep the file out of Git. It is not yet specified whether `.env.example` will exist or what it contains.
+1. **Create `.env` locally:** create or edit `.env` next to `README.md` by copying the existing `.env.example`, and keep the file out of Git.
    - **Why:** the app reads local settings and secrets from this file.
    - **How can I check whether it worked?** `.env` exists in the project folder.
 2. **Use the Consulto names:** use the names in the [Consulto environment variables](#consulto-environment-variables) subsection and fill values locally only. The complete required Consulto variable list, exact values and which ones are needed for the first local run are not yet specified.
@@ -221,8 +209,8 @@ This section runs Consulto only. The external project-management application is 
 | `POST /follow-ups/stop/{lead_id}` | Cancels the lead's scheduled follow-ups in the requesting user's agency, saving the reason. Restricted to users with the `admin` or `sales` role. |
 | `PUT /follow-up-settings/` | Sets the agency's follow-up days (1, 3 or 5). Duplicates are removed and the list is sorted. Restricted to users with the `admin` role. |
 | `GET /follow-up-settings/` | Returns the agency's follow-up days. Restricted to users with the `admin` or `sales` role. |
-| `POST /replies/` | Records a client reply by email. Cancels that lead's scheduled follow-ups in the requesting user's agency. Any logged-in user in the agency may call it. |
-| `POST /follow-up-sender/run-due/` | Sends the agency's due follow-ups and marks them `sent`. Email sending is a stub for now and sends nothing. Restricted to users with the `admin` role. |
+| `POST /replies/` | Accepts a reply email address through the API and cancels that lead's scheduled follow-ups in the requesting user's agency. It does not read an inbox or automatically detect incoming replies. Any logged-in user in the agency may call it. |
+| `POST /follow-up-sender/run-due/` | Selects due follow-ups with active templates, prints the email details using a stub, and marks processed follow-ups `sent`; no email is delivered. Restricted to users with the `admin` role. |
 | `POST /do-not-email/` | Saves an email address as Do Not Email and cancels that address's scheduled follow-ups. Restricted to users with the `admin` or `sales` role. |
 
 Each request sends a Supabase login token in the `Authorization: Bearer` header. The server looks up the user's agency and role from that token.
@@ -233,7 +221,6 @@ Each request sends a Supabase login token in the `Authorization: Bearer` header.
 
 | Table | Columns | Reason |
 |-------|---------|--------|
-`follow_ups.status` allows `scheduled`, `sent` and `cancelled`. Sending emails is not built yet.
 | agencies | id, name, plan, created_at | Each agency is a separate tenant. |
 | users | id, agency_id, full_name, email, phone, role, created_at | People who log in and their role. |
 | invitations | id, agency_id, email, role, token_hash, invited_by, expires_at, used_at, created_at | Pending invites that grant access. |
@@ -250,10 +237,11 @@ Each request sends a Supabase login token in the `Authorization: Bearer` header.
 | budget_conflicts | id, meeting_id, zoom_value, fathom_value, final_value, status, decided_by, decided_at | Flags when sources disagree on the budget. |
 | audit_logs | id, agency_id, user_id, action, created_at | Tracks who changed what. |
 | scope_of_work | id, lead_id, meeting_id, section, content, edited_by, updated_at | Current scope, section by section. |
-| follow_ups | id, lead_id, proposal_sent_at, due_at, days_after, status, cancelled_reason | Scheduled follow-up emails. |
-| do_not_email | id, agency_id, email, created_at | Addresses that must never receive follow-ups. |
-| ai_corrections | id, agency_id, context_type, ai_output, corrected_output, corrected_by, created_at | The single place where the team's corrections are stored. Other tables link here. |
-| audit_logs | id, agency_id, user_id, action, created_at | Tracks who changed what. |
+| follow_ups | id, lead_id, proposal_sent_at, due_at, days_after, status, cancelled_reason | Scheduled follow-up records. The allowed `days_after` values are 1, 3 and 5; status is `scheduled`, `sent` or `cancelled`. |
+| follow_up_settings | id, agency_id, follow_up_days | Agency follow-up day settings; allowed values are 1, 3 and 5. |
+| follow_up_templates | id, agency_id, name, day_offset, body, active | Email templates for days 1, 3 and 5. The API checks for an existing active template for the same agency/day before inserting another. |
+| do_not_email | id, agency_id, email, created_at | Addresses that must not receive follow-ups; `(agency_id, email)` is unique and email is stored lowercase. |
+| ai_corrections | id, agency_id, context_type, ai_output, corrected_output, corrected_by, created_at | Stores the team's corrections for future AI workflows. |
 ### To build (Consulto, PostgreSQL)
 
 | Table | Columns | Reason |
@@ -263,8 +251,6 @@ Each request sends a Supabase login token in the `Authorization: Bearer` header.
 | estimates | id, agency_id, feature_name, project_details, original_ai_estimate, updated_hours, correction_id, created_at | Estimates for each feature. Corrections are stored in ai_corrections, linked by correction_id. |
 | price_rules | id, agency_id, hourly_rate, taxes, discount_limits | Keeps prices consistent. |
 | lessons | id, agency_id, description, reason, draft_type, correction_id, created_at, created_by, status | Rules the AI learns from corrections. Each lesson links to the correction it came from. |
-| follow_up_settings | id, agency_id, follow_up_days | When follow-ups are sent. |
-| follow_up_templates | id, agency_id, name, day_offset, body, active | Email templates for follow-ups. day_offset is 1, 3 or 5. |
 | invoices | id, agency_id, invoice_id, payment_status | Tracks payment. |
 | script_library | id, agency_id, script_name, purpose, input, output, status | Saved scripts for repeated jobs. |
 | ai_calls | id, agency_id, model_name, input_tokens, output_tokens, cost, call_date, lead_or_project_id | AI cost per lead and per project. |
@@ -287,15 +273,13 @@ Only an admin can grant or revoke user access. Sales and tech see only their own
 
 Access is checked in the database, not only in the frontend, so a user cannot skip the screen and read another agency's rows directly.
 
-- Row-Level Security is enabled on all 29 built tables.
-- Tables with `agency_id` are limited to the user's agency with `current_agency_id()`.
+- Row-Level Security is enabled on all 29 tables created by `001_initial_schema.sql`. Migration `002_do_not_email.sql` enables RLS on the additional `do_not_email` table, bringing the migration-defined total to 30 tables.
+- Tables with `agency_id` are limited to the user's agency with `current_agency_id()`; `agencies` uses its `id` as the tenant boundary.
 - Child tables are limited through their parent row:
   - `user_inboxes`, `email_inboxes`: through `inboxes` or `emails`
   - `transcripts`, `meeting_points`, `budget_conflicts`: through `meetings`
   - `scope_of_work`, `follow_ups`: through `leads`
 - `integrations` is limited to its owner (`user_id = auth.uid()`).
 - Secrets are encrypted in the app and never stored in plain text or committed to GitHub.
-- Row-Level Security is enabled on all 30 built tables.
-
-- Agency separation: row-level security is enabled on all 30 tables. The API currently also filters every query by the user's `agency_id` in code. Connecting with a non-owner database role, so that RLS is enforced for the API, is planned.
+- The migration-defined tables have RLS enabled, but this does not by itself prove that API requests are being restricted by PostgreSQL RLS. The API currently filters its queries by the authenticated user's `agency_id` in application code. Confirm the database role used by `DATABASE_URL` and test with a non-owner role before claiming that RLS is enforced for API connections.
 
