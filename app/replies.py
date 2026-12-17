@@ -1,4 +1,5 @@
-import os
+from typing import Optional
+from uuid import UUID
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException
@@ -23,6 +24,8 @@ def require_admin(current_user: dict = Depends(get_current_user)) -> dict:
 
 class ReplyReceived(BaseModel):
     email: str
+    lead_id: Optional[UUID] = None
+    alternate_email: Optional[str] = None
 
 
 def cancel_scheduled_for_email(cur, agency_id, email: str) -> dict | None:
@@ -62,6 +65,22 @@ def cancel_scheduled_for_email(cur, agency_id, email: str) -> dict | None:
 @router.post("/")
 def reply_received(body: ReplyReceived, current_user: dict = Depends(get_current_user)):
     with get_conn(current_user) as conn, conn.cursor() as cur:
+        if body.lead_id is not None:
+            cur.execute(
+                """
+                UPDATE public.follow_ups AS f
+                SET status = 'cancelled', cancelled_reason = 'client_replied'
+                FROM public.leads AS l
+                WHERE f.lead_id = l.id
+                  AND l.agency_id = %s
+                  AND f.lead_id = %s
+                  AND f.status = 'scheduled'
+                RETURNING f.id
+                """,
+                (current_user["agency_id"], body.lead_id),
+            )
+            cancelled_ids = [row["id"] if isinstance(row, dict) else row[0] for row in cur.fetchall()]
+            return {"lead_id": body.lead_id, "cancelled_count": len(cancelled_ids), "cancelled_ids": cancelled_ids}
         result = cancel_scheduled_for_email(cur, current_user["agency_id"], body.email)
     if result is None:
         raise HTTPException(status_code=404, detail="No lead with this email in your agency")

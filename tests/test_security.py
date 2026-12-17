@@ -235,3 +235,126 @@ class TokenEncryptionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class InvitationPhase0Tests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        users = real_users()
+        cls.admin = users["admin"]
+        cls.sales = users["sales"]
+
+    def test_a2_wrong_person_alert_skips_when_test_recipients_unset(self):
+        import hashlib, uuid
+        from datetime import datetime, timedelta, timezone
+        raw_token = f"tok-{uuid.uuid4().hex}"
+        token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+        inv_id = str(uuid.uuid4())
+        with owner_conn() as conn, conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO public.invitations (id, agency_id, email, role, token_hash, invited_by, expires_at) VALUES (%s, %s, %s, 'sales', %s, %s, %s)",
+                (inv_id, self.admin["agency_id"], "expected@example.com", token_hash, self.admin["id"], datetime.now(timezone.utc) + timedelta(days=1)),
+            )
+        old_rec = os.environ.pop("TEST_RECIPIENTS", None)
+        try:
+            status, _ = call("POST", "/invitations/accept", body={"token": raw_token, "email": "wrong@example.com"}, user=self.sales)
+            self.assertEqual(status, 403)
+            with owner_conn() as conn, conn.cursor() as cur:
+                cur.execute("SELECT count(*) AS n FROM public.audit_logs WHERE agency_id = %s AND action = 'invite_wrong_person'", (self.admin["agency_id"],))
+                self.assertGreaterEqual(cur.fetchone()["n"], 1)
+        finally:
+            if old_rec is not None:
+                os.environ["TEST_RECIPIENTS"] = old_rec
+            with owner_conn() as conn, conn.cursor() as cur:
+                cur.execute("DELETE FROM public.invitations WHERE id = %s", (inv_id,))
+
+    def test_a2_accept_creates_user_in_invited_agency(self):
+        import hashlib, uuid
+        from datetime import datetime, timedelta, timezone
+        new_user_id = str(uuid.uuid4())
+        email = f"new-invitee-{uuid.uuid4().hex[:6]}@example.com"
+        raw_token = f"tok-{uuid.uuid4().hex}"
+        token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+        inv_id = str(uuid.uuid4())
+        with owner_conn() as conn, conn.cursor() as cur:
+            cur.execute("INSERT INTO auth.users (id, email) VALUES (%s, %s)", (new_user_id, email))
+            cur.execute(
+                "INSERT INTO public.invitations (id, agency_id, email, role, token_hash, invited_by, expires_at) VALUES (%s, %s, %s, 'tech', %s, %s, %s)",
+                (inv_id, self.admin["agency_id"], email, token_hash, self.admin["id"], datetime.now(timezone.utc) + timedelta(days=1)),
+            )
+        try:
+            caller = {"id": new_user_id, "agency_id": "00000000-0000-0000-0000-000000000000", "role": "sales"}
+            status, acc = call("POST", "/invitations/accept", body={"token": raw_token, "email": email}, user=caller)
+            self.assertEqual(status, 200)
+            self.assertEqual(acc["agency_id"], str(self.admin["agency_id"]))
+            self.assertEqual(acc["role"], "tech")
+            with owner_conn() as conn, conn.cursor() as cur:
+                cur.execute("SELECT agency_id, role FROM public.users WHERE id = %s", (new_user_id,))
+                u = cur.fetchone()
+                self.assertEqual(str(u["agency_id"]), str(self.admin["agency_id"]))
+                self.assertEqual(u["role"], "tech")
+        finally:
+            with owner_conn() as conn, conn.cursor() as cur:
+                cur.execute("DELETE FROM public.invitations WHERE id = %s", (inv_id,))
+                cur.execute("DELETE FROM public.users WHERE id = %s", (new_user_id,))
+                cur.execute("DELETE FROM auth.users WHERE id = %s", (new_user_id,))
+
+    def test_a2_accept_updates_existing_user_to_invited_role(self):
+        import hashlib, uuid
+        from datetime import datetime, timedelta, timezone
+        user_id = str(uuid.uuid4())
+        email = f"existing-{uuid.uuid4().hex[:6]}@example.com"
+        raw_token = f"tok-{uuid.uuid4().hex}"
+        token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+        inv_id = str(uuid.uuid4())
+        with owner_conn() as conn, conn.cursor() as cur:
+            cur.execute("INSERT INTO auth.users (id, email) VALUES (%s, %s)", (user_id, email))
+            cur.execute("INSERT INTO public.users (id, agency_id, email, role) VALUES (%s, %s, %s, 'sales')", (user_id, self.admin["agency_id"], email))
+            cur.execute(
+                "INSERT INTO public.invitations (id, agency_id, email, role, token_hash, invited_by, expires_at) VALUES (%s, %s, %s, 'project_manager', %s, %s, %s)",
+                (inv_id, self.admin["agency_id"], email, token_hash, self.admin["id"], datetime.now(timezone.utc) + timedelta(days=1)),
+            )
+        try:
+            caller = {"id": user_id, "agency_id": self.admin["agency_id"], "role": "sales"}
+            status, acc = call("POST", "/invitations/accept", body={"token": raw_token, "email": email}, user=caller)
+            self.assertEqual(status, 200)
+            self.assertEqual(acc["role"], "project_manager")
+        finally:
+            with owner_conn() as conn, conn.cursor() as cur:
+                cur.execute("DELETE FROM public.invitations WHERE id = %s", (inv_id,))
+                cur.execute("DELETE FROM public.users WHERE id = %s", (user_id,))
+                cur.execute("DELETE FROM auth.users WHERE id = %s", (user_id,))
+
+    def test_a2_existing_user_in_other_agency_gets_409(self):
+        import hashlib, uuid
+        from datetime import datetime, timedelta, timezone
+        agency_a = str(uuid.uuid4())
+        agency_b = str(uuid.uuid4())
+        user_id = str(uuid.uuid4())
+        email = f"cross-{uuid.uuid4().hex[:6]}@example.com"
+        raw_token = f"tok-{uuid.uuid4().hex}"
+        token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+        inv_id = str(uuid.uuid4())
+        with owner_conn() as conn, conn.cursor() as cur:
+            cur.execute("INSERT INTO public.agencies (id, name) VALUES (%s, %s), (%s, %s)", (agency_a, "TEST A", agency_b, "TEST B"))
+            cur.execute("INSERT INTO auth.users (id, email) VALUES (%s, %s)", (user_id, email))
+            cur.execute("INSERT INTO public.users (id, agency_id, email, role) VALUES (%s, %s, %s, 'sales')", (user_id, agency_a, email))
+            cur.execute(
+                "INSERT INTO public.invitations (id, agency_id, email, role, token_hash, invited_by, expires_at) VALUES (%s, %s, %s, 'tech', %s, %s, %s)",
+                (inv_id, agency_b, email, token_hash, self.admin["id"], datetime.now(timezone.utc) + timedelta(days=1)),
+            )
+        try:
+            caller = {"id": user_id, "agency_id": agency_a, "role": "sales"}
+            status, _ = call("POST", "/invitations/accept", body={"token": raw_token, "email": email}, user=caller)
+            self.assertEqual(status, 409)
+            with owner_conn() as conn, conn.cursor() as cur:
+                cur.execute("SELECT agency_id, role FROM public.users WHERE id = %s", (user_id,))
+                u = cur.fetchone()
+                self.assertEqual(str(u["agency_id"]), agency_a)
+                self.assertEqual(u["role"], "sales")
+        finally:
+            with owner_conn() as conn, conn.cursor() as cur:
+                cur.execute("DELETE FROM public.invitations WHERE id = %s", (inv_id,))
+                cur.execute("DELETE FROM public.users WHERE id = %s", (user_id,))
+                cur.execute("DELETE FROM auth.users WHERE id = %s", (user_id,))
+                cur.execute("DELETE FROM public.agencies WHERE id IN (%s, %s)", (agency_a, agency_b))

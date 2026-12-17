@@ -229,3 +229,129 @@ def update_lead_status(
             status_code=500,
             detail="Database update failed"
         )
+
+
+class LeadMatchIn(BaseModel):
+    email: str | None = None
+    phone: str | None = None
+    company: str | None = None
+    full_name: str | None = None
+
+
+def match_lead(cur, agency_id, email: str | None = None, phone: str | None = None, company: str | None = None, full_name: str | None = None):
+    """B2: Match a lead by email first, then phone, then company and full_name."""
+    if email and email.strip():
+        cur.execute(
+            "SELECT id, full_name, company, email, phone FROM public.leads WHERE agency_id = %s AND lower(email) = lower(%s) LIMIT 1",
+            (agency_id, email.strip()),
+        )
+        row = cur.fetchone()
+        if row:
+            return row
+    if phone and phone.strip():
+        cur.execute(
+            "SELECT id, full_name, company, email, phone FROM public.leads WHERE agency_id = %s AND phone = %s LIMIT 1",
+            (agency_id, phone.strip()),
+        )
+        row = cur.fetchone()
+        if row:
+            return row
+    if company and company.strip() and full_name and full_name.strip():
+        cur.execute(
+            "SELECT id, full_name, company, email, phone FROM public.leads WHERE agency_id = %s AND lower(company) = lower(%s) AND lower(full_name) = lower(%s) LIMIT 1",
+            (agency_id, company.strip(), full_name.strip()),
+        )
+        row = cur.fetchone()
+        if row:
+            return row
+    return None
+
+
+@router.post("/match")
+def match_lead_endpoint(body: LeadMatchIn = Body(...), current_user: dict = Depends(get_current_user)):
+    """B2: Match an incoming contact to an existing lead in the caller's agency."""
+    if current_user["role"] not in ("admin", "sales"):
+        raise HTTPException(status_code=403, detail="Only admins and sales can match leads")
+    with connect_api(current_user) as conn, conn.cursor() as cur:
+        lead = match_lead(cur, current_user["agency_id"], body.email, body.phone, body.company, body.full_name)
+    return {"matched": lead is not None, "lead": lead}
+
+
+class EmailIngestIn(BaseModel):
+    message_id: str
+    inbox_id: UUID | None = None
+    from_email: str
+    phone: str | None = None
+    company: str | None = None
+    full_name: str | None = None
+    subject: str = ""
+    thread_id: str | None = None
+    body: str = ""
+
+
+def _ingest_one_email(cur, agency_id, item: EmailIngestIn) -> tuple[str, bool]:
+    """B3/B4: Store one copy per message_id, link inbox_id, and link to lead and thread."""
+    cur.execute(
+        "SELECT id FROM public.emails WHERE agency_id = %s AND message_id = %s LIMIT 1",
+        (agency_id, item.message_id),
+    )
+    existing = cur.fetchone()
+    if existing:
+        email_id = existing["id"] if isinstance(existing, dict) else existing[0]
+        if item.inbox_id:
+            cur.execute(
+                "INSERT INTO public.email_inboxes (email_id, inbox_id) VALUES (%s, %s) ON CONFLICT DO NOTHING",
+                (email_id, item.inbox_id),
+            )
+        return str(email_id), False
+
+    lead = match_lead(cur, agency_id, item.from_email, item.phone, item.company, item.full_name)
+    lead_id = (lead["id"] if isinstance(lead, dict) else lead[0]) if lead else None
+    thread_key = item.thread_id or (str(lead_id) if lead_id else item.message_id)
+    cur.execute(
+        """
+        INSERT INTO public.emails (agency_id, lead_id, message_id, thread_id, sender, subject, body)
+        VALUES (%s, %s, %s, %s, %s, %s, %s)
+        RETURNING id
+        """,
+        (agency_id, lead_id, item.message_id, thread_key, item.from_email, item.subject, item.body),
+    )
+    row = cur.fetchone()
+    email_id = row["id"] if isinstance(row, dict) else row[0]
+    if item.inbox_id:
+        cur.execute(
+            "INSERT INTO public.email_inboxes (email_id, inbox_id) VALUES (%s, %s) ON CONFLICT DO NOTHING",
+            (email_id, item.inbox_id),
+        )
+    return str(email_id), True
+
+
+@router.post("/emails/ingest")
+def ingest_email(body: EmailIngestIn = Body(...), current_user: dict = Depends(get_current_user)):
+    """B3/B4: Ingest an email with message_id dedupe, inbox linking, and lead/thread linking."""
+    if current_user["role"] not in ("admin", "sales"):
+        raise HTTPException(status_code=403, detail="Only admins and sales can ingest emails")
+    with connect_api(current_user) as conn, conn.cursor() as cur:
+        email_id, created = _ingest_one_email(cur, current_user["agency_id"], body)
+    return {"email_id": email_id, "created": created}
+
+
+class BulkEmailImportIn(BaseModel):
+    emails: list[EmailIngestIn]
+
+
+@router.post("/emails/bulk-import")
+def bulk_import_emails(body: BulkEmailImportIn = Body(...), current_user: dict = Depends(get_current_user)):
+    """B6: Bulk import emails with re-import protection via message_id."""
+    if current_user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Only admins can bulk import emails")
+    imported = 0
+    skipped = 0
+    with connect_api(current_user) as conn, conn.cursor() as cur:
+        for item in body.emails:
+            _, created = _ingest_one_email(cur, current_user["agency_id"], item)
+            if created:
+                imported += 1
+            else:
+                skipped += 1
+    return {"imported": imported, "skipped_duplicates": skipped}
