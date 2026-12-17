@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Body
 from psycopg.rows import dict_row
 from pydantic import BaseModel
 
-from app.approvals import has_approved
+from app.approvals import latest_status
 from app.auth import get_current_user
 
 load_dotenv()
@@ -56,7 +56,7 @@ def draft_proposal(body: ProposalDraft = Body(...), current_user: dict = Depends
         estimates = cur.fetchall()
         cur.execute("SELECT hourly_rate, taxes, discount_limits FROM public.price_rules WHERE agency_id = %s LIMIT 1", (agency_id,))
         rule = cur.fetchone()
-        approved = has_approved(cur, agency_id, "draft", body.lead_id)
+        approved = latest_status(cur, agency_id, "draft", body.lead_id) == "approved"
     if body.final and not approved:
         raise HTTPException(status_code=403, detail="Proposal is not approved; cannot be used as final")
     lines = [f"Proposal for {lead['full_name'] or 'Client'} ({lead['company'] or 'Company'})", "", "Scope:"]
