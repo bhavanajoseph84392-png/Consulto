@@ -61,6 +61,7 @@ def upsert_price_rule(body: PriceRuleIn = Body(...), current_user: dict = Depend
 
 @router.get("/price-rules")
 def get_price_rule(current_user: dict = Depends(get_current_user)):
+    require_admin(current_user)
     agency_id = current_user["agency_id"]
     with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
         cur.execute("SELECT id, agency_id, hourly_rate, taxes, discount_limits FROM public.price_rules WHERE agency_id = %s LIMIT 1", (agency_id,))
