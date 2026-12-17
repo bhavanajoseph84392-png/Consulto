@@ -50,6 +50,7 @@ def health():
     return {"status": "ok"}
 
 
+@app.get("/")
 @app.get("/ui")
 def frontend_ui():
     return FileResponse(Path(__file__).resolve().parent.parent / "frontend" / "index.html")
