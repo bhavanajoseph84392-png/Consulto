@@ -78,7 +78,7 @@ def ingest_transcript(meeting_id: UUID, body: TranscriptIngest = Body(...), curr
             """
             INSERT INTO public.transcripts (meeting_id, source, external_id, starts_at, raw_text)
             VALUES (%s, %s, %s, %s, %s)
-            ON CONFLICT (source, external_id) DO UPDATE SET raw_text = EXCLUDED.raw_text, starts_at = EXCLUDED.starts_at
+            ON CONFLICT (meeting_id, source, external_id) DO UPDATE SET raw_text = EXCLUDED.raw_text, starts_at = EXCLUDED.starts_at
             RETURNING id, meeting_id, source, external_id, starts_at
             """,
             (meeting_id, body.source, body.external_id, body.starts_at, body.raw_text),

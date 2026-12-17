@@ -43,45 +43,77 @@ def _stripe_post(key: str, path: str, data: dict) -> dict:
         raise HTTPException(status_code=502, detail=f"Stripe error: {exc}")
 
 
-def _stripe_invoice(amount_cents: int, currency: str, description: str | None, email: str, name: str | None) -> dict:
+def _stripe_invoice(amount_cents: int, currency: str, description: str | None, email: str, name: str | None, customer_id: str | None) -> tuple[dict, str]:
     key = os.getenv("STRIPE_SECRET_KEY", "").strip()
-    if not key:
-        raise HTTPException(status_code=400, detail="STRIPE_SECRET_KEY is not configured")
-    if not key.startswith("sk_test_"):
-        raise HTTPException(status_code=400, detail="Only Stripe test keys (sk_test_) are allowed")
-    customer = _stripe_post(key, "customers", {
-        "email": email,
-        **({"name": name} if name else {}),
-    })
+    if not customer_id:
+        customer = _stripe_post(key, "customers", {
+            "email": email,
+            **({"name": name} if name else {}),
+        })
+        customer_id = customer["id"]
     invoice = _stripe_post(key, "invoices", {
-        "customer": customer["id"],
+        "customer": customer_id,
         "collection_method": "send_invoice",
         "days_until_due": "30",
         **({"description": description} if description else {}),
     })
     _stripe_post(key, "invoiceitems", {
-        "customer": customer["id"],
+        "customer": customer_id,
         "invoice": invoice["id"],
         "amount": str(amount_cents),
         "currency": currency,
         **({"description": description} if description else {}),
     })
-    return _stripe_post(key, f"invoices/{invoice['id']}/finalize", {})
+    finalized = _stripe_post(key, f"invoices/{invoice['id']}/finalize", {})
+    return finalized, customer_id
 
 
 @router.post("/")
 def create_invoice(body: InvoiceCreate = Body(...), current_user: dict = Depends(get_current_user)):
     require_admin(current_user)
+    key = os.getenv("STRIPE_SECRET_KEY", "").strip()
+    if not key:
+        raise HTTPException(status_code=400, detail="STRIPE_SECRET_KEY is not configured")
+    if not key.startswith("sk_test_"):
+        raise HTTPException(status_code=400, detail="Only Stripe test keys (sk_test_) are allowed")
     agency_id = current_user["agency_id"]
-    stripe_inv = _stripe_invoice(body.amount_cents, body.currency, body.description, body.customer_email, body.customer_name)
     with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
         cur.execute(
             """
-            INSERT INTO public.invoices (agency_id, invoice_id, payment_status)
-            VALUES (%s, %s, %s)
+            SELECT stripe_customer_id FROM public.invoices
+            WHERE agency_id = %s AND lower(customer_email) = lower(%s) AND stripe_customer_id IS NOT NULL
+            ORDER BY created_at DESC LIMIT 1
+            """,
+            (agency_id, body.customer_email),
+        )
+        existing = cur.fetchone()
+        customer_id = existing["stripe_customer_id"] if existing else None
+        cur.execute(
+            """
+            INSERT INTO public.invoices (agency_id, payment_status, customer_email, stripe_customer_id)
+            VALUES (%s, 'pending', %s, %s)
             RETURNING id, agency_id, invoice_id, payment_status
             """,
-            (agency_id, stripe_inv["id"], "unpaid"),
+            (agency_id, body.customer_email, customer_id),
+        )
+        row = cur.fetchone()
+        conn.commit()
+    try:
+        stripe_inv, customer_id = _stripe_invoice(body.amount_cents, body.currency, body.description, body.customer_email, body.customer_name, customer_id)
+    except HTTPException as exc:
+        raise HTTPException(
+            status_code=502,
+            detail={"message": "Stripe failed; invoice left pending", "invoice_id": str(row["id"]), "payment_status": "pending", "error": exc.detail},
+        )
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE public.invoices
+            SET invoice_id = %s, payment_status = 'unpaid', stripe_customer_id = %s
+            WHERE id = %s AND agency_id = %s
+            RETURNING id, agency_id, invoice_id, payment_status
+            """,
+            (stripe_inv["id"], customer_id, row["id"], agency_id),
         )
         row = cur.fetchone()
     return {
