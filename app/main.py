@@ -19,6 +19,7 @@ from app.approvals import router as approvals_router
 from app.lessons import router as lessons_router
 from app.invoices import router as invoices_router
 from app.sheets import router as sheets_router
+from app.pm_connector import router as pm_router
 
 require_token_key()
 
@@ -41,6 +42,7 @@ app.include_router(approvals_router)
 app.include_router(lessons_router)
 app.include_router(invoices_router)
 app.include_router(sheets_router)
+app.include_router(pm_router)
 
 
 @app.get("/health")
