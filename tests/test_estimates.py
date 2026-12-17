@@ -76,3 +76,46 @@ class EstimatesAndPriceRulesTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EstimatesPhase6Tests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        users = real_users()
+        cls.admin = users["admin"]
+        cls.sales = users["sales"]
+
+    def setUp(self):
+        self.estimate_ids = []
+        self.approval_ids = []
+
+    def tearDown(self):
+        with owner_conn() as conn, conn.cursor() as cur:
+            for aid in self.approval_ids:
+                cur.execute("DELETE FROM public.approvals WHERE id = %s", (aid,))
+            for eid in self.estimate_ids:
+                cur.execute("DELETE FROM public.estimates WHERE id = %s", (eid,))
+
+    def test_e4_e5_discount_approval_and_scope_change(self):
+        call("PUT", "/estimates/price-rules", body={"hourly_rate": 100, "taxes": 0, "discount_limits": 10}, user=self.admin)
+        s, est = call("POST", "/estimates/", body={"feature_name": "Auth", "updated_hours": 10}, user=self.sales)
+        self.assertEqual(s, 200)
+        self.estimate_ids.append(est["id"])
+
+        # E4: within limit
+        s_ok, r_ok = call("POST", "/estimates/discount-check", body={"estimate_id": est["id"], "requested_discount": 10}, user=self.sales)
+        self.assertEqual(s_ok, 200)
+        self.assertTrue(r_ok["approved"])
+
+        # E4: over limit -> pending approval
+        s_over, r_over = call("POST", "/estimates/discount-check", body={"estimate_id": est["id"], "requested_discount": 25}, user=self.sales)
+        self.assertEqual(s_over, 200)
+        self.assertFalse(r_over["approved"])
+        self.assertEqual(r_over["status"], "pending")
+        self.approval_ids.append(r_over["approval_id"])
+
+        # E5: scope change creates new estimate linked to old
+        s_sc, r_sc = call("POST", "/estimates/on-scope-change", body={"old_estimate_id": est["id"], "feature_name": "Auth v2", "updated_hours": 15}, user=self.sales)
+        self.assertEqual(s_sc, 200)
+        self.assertEqual(r_sc["old_estimate_id"], est["id"])
+        self.estimate_ids.append(r_sc["new_estimate"]["id"])

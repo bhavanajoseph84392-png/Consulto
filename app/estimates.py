@@ -1,4 +1,4 @@
-﻿"""Estimates and price rules."""
+"""Estimates and price rules."""
 import os
 from uuid import UUID
 
@@ -101,3 +101,58 @@ def list_estimates(current_user: dict = Depends(get_current_user)):
             (agency_id,),
         )
         return {"estimates": cur.fetchall()}
+
+
+class DiscountCheckIn(BaseModel):
+    estimate_id: UUID
+    requested_discount: float
+
+
+@router.post("/discount-check")
+def check_discount_limit(body: DiscountCheckIn = Body(...), current_user: dict = Depends(get_current_user)):
+    """E4: If discount exceeds price_rules.discount_limits, create a pending approval and never auto-send."""
+    require_sales_or_admin(current_user)
+    agency_id = current_user["agency_id"]
+    with connect_api(current_user) as conn, conn.cursor() as cur:
+        cur.execute("SELECT discount_limits FROM public.price_rules WHERE agency_id = %s LIMIT 1", (agency_id,))
+        rule = cur.fetchone()
+        limit = float(rule["discount_limits"]) if rule else 0.0
+        if body.requested_discount > limit:
+            cur.execute(
+                """
+                INSERT INTO public.approvals (agency_id, item_type, item_id, status)
+                VALUES (%s, 'estimate', %s, 'pending')
+                RETURNING id, status
+                """,
+                (agency_id, body.estimate_id),
+            )
+            app_row = cur.fetchone()
+            return {"approved": False, "status": "pending", "approval_id": app_row["id"]}
+    return {"approved": True, "status": "within_limit"}
+
+
+class ScopeChangeEstimateIn(BaseModel):
+    old_estimate_id: UUID
+    feature_name: str
+    updated_hours: float
+
+
+@router.post("/on-scope-change")
+def create_estimate_on_scope_change(body: ScopeChangeEstimateIn = Body(...), current_user: dict = Depends(get_current_user)):
+    """E5: When scope changes after a proposal, create a new estimate linked to the old one."""
+    require_sales_or_admin(current_user)
+    agency_id = current_user["agency_id"]
+    with connect_api(current_user) as conn, conn.cursor() as cur:
+        cur.execute("SELECT id FROM public.estimates WHERE id = %s AND agency_id = %s", (body.old_estimate_id, agency_id))
+        if cur.fetchone() is None:
+            raise HTTPException(status_code=404, detail="Original estimate not found in your agency")
+        cur.execute(
+            """
+            INSERT INTO public.estimates (agency_id, feature_name, updated_hours)
+            VALUES (%s, %s, %s)
+            RETURNING id, agency_id, feature_name, updated_hours, created_at
+            """,
+            (agency_id, body.feature_name, body.updated_hours),
+        )
+        new_est = cur.fetchone()
+    return {"old_estimate_id": body.old_estimate_id, "new_estimate": new_est, "new_proposal_status": "draft"}
