@@ -75,3 +75,15 @@ class ScopePhase5Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_a1_d1_scope_section_role_mapping(self):
+        lid = self._create_lead()
+        tech_user = {"id": self.sales["id"], "agency_id": self.sales["agency_id"], "role": "tech"}
+        pm_user = {"id": self.sales["id"], "agency_id": self.sales["agency_id"], "role": "project_manager"}
+
+        s_tech_deny, _ = call("PUT", f"/scope/{lid}/edit", body={"sections": {"budget": "$5k"}, "expected_version": 1}, user=tech_user)
+        self.assertEqual(s_tech_deny, 403)
+
+        s_pm_ok, res = call("PUT", f"/scope/{lid}/edit", body={"sections": {"budget": "$5k"}, "expected_version": 1}, user=pm_user)
+        self.assertEqual(s_pm_ok, 200)
+        self.assertEqual(res["version_number"], 2)

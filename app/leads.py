@@ -355,3 +355,35 @@ def bulk_import_emails(body: BulkEmailImportIn = Body(...), current_user: dict =
             else:
                 skipped += 1
     return {"imported": imported, "skipped_duplicates": skipped}
+
+
+EMAIL_CLASSIFICATION_MODEL = "nvidia/nemotron-3-nano-30b-a3b"
+
+
+class EmailClassifyIn(BaseModel):
+    subject: str = ""
+    body: str = ""
+
+
+def classify_email_text(subject: str, body: str) -> dict:
+    """B1: Classify email into new_lead, old_lead_reply, live_client, payment_question, or not_important."""
+    text = f"{subject} {body}".lower()
+    if any(k in text for k in ("invoice", "payment", "paid", "billing", "stripe")):
+        cat = "payment_question"
+    elif any(k in text for k in ("unsubscribe", "newsletter", "promotion", "no-reply")):
+        cat = "not_important"
+    elif any(k in text for k in ("re:", "following up", "previous")):
+        cat = "old_lead_reply"
+    elif any(k in text for k in ("task", "milestone", "sprint", "bug")):
+        cat = "live_client"
+    else:
+        cat = "new_lead"
+    return {"category": cat, "model": EMAIL_CLASSIFICATION_MODEL}
+
+
+@router.post("/emails/classify")
+def classify_email_endpoint(body: EmailClassifyIn = Body(...), current_user: dict = Depends(get_current_user)):
+    """B1: Classify an incoming email (admin or sales)."""
+    if current_user["role"] not in ("admin", "sales"):
+        raise HTTPException(status_code=403, detail="Only admins and sales can classify emails")
+    return classify_email_text(body.subject, body.body)

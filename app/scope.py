@@ -195,10 +195,28 @@ class ScopeEditIn(BaseModel):
     expected_version: int
 
 
+SCOPE_SECTION_ROLES: dict[str, set[str]] = {
+    "overview": {"admin", "sales"},
+    "client_requirements": {"admin", "sales"},
+    "out_of_scope": {"admin", "sales", "tech"},
+    "open_questions": {"admin", "sales", "tech"},
+    "budget": {"admin", "project_manager"},
+    "timeline": {"admin", "project_manager"},
+}
+
+
+def can_edit_scope_section(role: str, section: str) -> bool:
+    """A1/D1: Enforce per-section role permissions for Scope of Work."""
+    allowed = SCOPE_SECTION_ROLES.get(section)
+    return allowed is not None and role in allowed
+
+
 @router.put("/{lead_id}/edit")
 def edit_scope_versioned(lead_id: UUID, body: ScopeEditIn = Body(...), current_user: dict = Depends(get_current_user)):
     """D5-D8: Enforce locks, optimistic 409 conflict check, version history, and human confirmation."""
-    require_sales_or_admin(current_user)
+    for section in body.sections:
+        if not can_edit_scope_section(current_user["role"], section):
+            raise HTTPException(status_code=403, detail=f"Role {current_user['role']} cannot edit section {section}")
     agency_id = current_user["agency_id"]
     with connect_api(current_user) as conn, conn.cursor() as cur:
         cur.execute(

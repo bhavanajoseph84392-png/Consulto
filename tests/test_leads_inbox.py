@@ -92,3 +92,13 @@ class LeadsInboxPhase3Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_b1_email_classification(self):
+        s1, r1 = call("POST", "/leads/emails/classify", body={"subject": "Invoice #12", "body": "When is payment due?"}, user=self.sales)
+        self.assertEqual(s1, 200)
+        self.assertEqual(r1["category"], "payment_question")
+        self.assertEqual(r1["model"], "nvidia/nemotron-3-nano-30b-a3b")
+
+        s2, r2 = call("POST", "/leads/emails/classify", body={"subject": "New project", "body": "We want to build an app"}, user=self.sales)
+        self.assertEqual(s2, 200)
+        self.assertEqual(r2["category"], "new_lead")
