@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from psycopg.rows import dict_row
 
 from app.auth import get_current_user
+from app.db import connect_api
 
 load_dotenv()
 
@@ -67,7 +68,7 @@ def upload_sheet(
     require_admin(current_user)
     agency_id = current_user["agency_id"]
     rows = _read_csv(file)
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+    with connect_api(current_user) as conn, conn.cursor() as cur:
         cur.execute(
             """
             INSERT INTO public.google_sheets (agency_id, sheet_id, name)
@@ -91,7 +92,7 @@ def import_sheet(
     require_admin(current_user)
     agency_id = current_user["agency_id"]
     rows = _read_csv(file)
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+    with connect_api(current_user) as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT id, agency_id, sheet_id, name FROM public.google_sheets WHERE id = %s AND agency_id = %s",
             (sheet_id, agency_id),

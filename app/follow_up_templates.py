@@ -6,12 +6,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.auth import get_current_user
+from app.db import connect_api
 
 router = APIRouter(prefix="/follow-up-templates", tags=["follow-up-templates"])
 
 
-def get_conn():
-    return psycopg.connect(os.environ["DATABASE_URL"])
+def get_conn(current_user):
+    return connect_api(current_user)
 
 
 def require_admin(current_user: dict = Depends(get_current_user)) -> dict:
@@ -34,7 +35,7 @@ class FollowUpTemplateCreate(BaseModel):
 
 @router.post("/")
 def create_template(body: FollowUpTemplateCreate, current_user: dict = Depends(require_admin)):
-    with get_conn() as conn, conn.cursor() as cur:
+    with get_conn(current_user) as conn, conn.cursor() as cur:
         # Only one active template per day in each agency.
         cur.execute(
             """
@@ -63,7 +64,7 @@ def create_template(body: FollowUpTemplateCreate, current_user: dict = Depends(r
 
 @router.get("/")
 def list_templates(current_user: dict = Depends(require_sales_or_admin)):
-    with get_conn() as conn, conn.cursor() as cur:
+    with get_conn(current_user) as conn, conn.cursor() as cur:
         cur.execute(
             """
             SELECT id, name, day_offset, body, active

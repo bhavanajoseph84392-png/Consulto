@@ -9,6 +9,7 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel
 
 from app.auth import get_current_user
+from app.db import connect_api
 
 load_dotenv()
 
@@ -43,7 +44,7 @@ class EstimateIn(BaseModel):
 def upsert_price_rule(body: PriceRuleIn = Body(...), current_user: dict = Depends(get_current_user)):
     require_admin(current_user)
     agency_id = current_user["agency_id"]
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+    with connect_api(current_user) as conn, conn.cursor() as cur:
         cur.execute("SELECT id FROM public.price_rules WHERE agency_id = %s LIMIT 1", (agency_id,))
         row = cur.fetchone()
         if row:
@@ -63,7 +64,7 @@ def upsert_price_rule(body: PriceRuleIn = Body(...), current_user: dict = Depend
 def get_price_rule(current_user: dict = Depends(get_current_user)):
     require_admin(current_user)
     agency_id = current_user["agency_id"]
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+    with connect_api(current_user) as conn, conn.cursor() as cur:
         cur.execute("SELECT id, agency_id, hourly_rate, taxes, discount_limits FROM public.price_rules WHERE agency_id = %s LIMIT 1", (agency_id,))
         row = cur.fetchone()
         if row is None:
@@ -75,7 +76,7 @@ def get_price_rule(current_user: dict = Depends(get_current_user)):
 def create_estimate(body: EstimateIn = Body(...), current_user: dict = Depends(get_current_user)):
     require_sales_or_admin(current_user)
     agency_id = current_user["agency_id"]
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+    with connect_api(current_user) as conn, conn.cursor() as cur:
         if body.correction_id:
             cur.execute("SELECT 1 FROM public.ai_corrections WHERE id = %s AND agency_id = %s", (body.correction_id, agency_id))
             if cur.fetchone() is None:
@@ -94,7 +95,7 @@ def create_estimate(body: EstimateIn = Body(...), current_user: dict = Depends(g
 @router.get("/")
 def list_estimates(current_user: dict = Depends(get_current_user)):
     agency_id = current_user["agency_id"]
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+    with connect_api(current_user) as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT id, feature_name, project_details, original_ai_estimate, updated_hours, correction_id, created_at FROM public.estimates WHERE agency_id = %s ORDER BY created_at DESC",
             (agency_id,),

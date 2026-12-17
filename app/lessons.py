@@ -9,6 +9,7 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel
 
 from app.auth import get_current_user
+from app.db import connect_api
 
 load_dotenv()
 
@@ -38,7 +39,7 @@ def create_correction(body: CorrectionIn = Body(...), current_user: dict = Depen
     if current_user["role"] not in ("admin", "sales"):
         raise HTTPException(status_code=403, detail="Only admins and sales can record corrections")
     agency_id = current_user["agency_id"]
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+    with connect_api(current_user) as conn, conn.cursor() as cur:
         cur.execute(
             """
             INSERT INTO public.ai_corrections (agency_id, context_type, ai_output, corrected_output, corrected_by)
@@ -54,7 +55,7 @@ def create_correction(body: CorrectionIn = Body(...), current_user: dict = Depen
 def create_lesson(body: LessonIn = Body(...), current_user: dict = Depends(get_current_user)):
     require_admin(current_user)
     agency_id = current_user["agency_id"]
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+    with connect_api(current_user) as conn, conn.cursor() as cur:
         cur.execute("SELECT 1 FROM public.ai_corrections WHERE id = %s AND agency_id = %s", (body.correction_id, agency_id))
         if cur.fetchone() is None:
             raise HTTPException(status_code=404, detail="Correction not found in your agency")
@@ -74,7 +75,7 @@ def lesson_from_correction(correction_id: UUID, current_user: dict = Depends(get
     """Turn a stored correction into a lesson automatically."""
     require_admin(current_user)
     agency_id = current_user["agency_id"]
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+    with connect_api(current_user) as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT id, context_type, ai_output, corrected_output FROM public.ai_corrections WHERE id = %s AND agency_id = %s",
             (correction_id, agency_id),
@@ -103,7 +104,7 @@ def lesson_from_correction(correction_id: UUID, current_user: dict = Depends(get
 @router.get("/")
 def list_lessons(current_user: dict = Depends(get_current_user)):
     agency_id = current_user["agency_id"]
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+    with connect_api(current_user) as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT id, description, reason, draft_type, correction_id, status, created_at FROM public.lessons WHERE agency_id = %s ORDER BY created_at DESC",
             (agency_id,),

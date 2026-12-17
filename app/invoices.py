@@ -11,6 +11,7 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel
 
 from app.auth import get_current_user
+from app.db import connect_api
 
 load_dotenv()
 
@@ -77,7 +78,7 @@ def create_invoice(body: InvoiceCreate = Body(...), current_user: dict = Depends
     if not key.startswith("sk_test_"):
         raise HTTPException(status_code=400, detail="Only Stripe test keys (sk_test_) are allowed")
     agency_id = current_user["agency_id"]
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+    with connect_api(current_user) as conn, conn.cursor() as cur:
         cur.execute(
             """
             SELECT stripe_customer_id FROM public.invoices
@@ -105,7 +106,7 @@ def create_invoice(body: InvoiceCreate = Body(...), current_user: dict = Depends
             status_code=502,
             detail={"message": "Stripe failed; invoice left pending", "invoice_id": str(row["id"]), "payment_status": "pending", "error": exc.detail},
         )
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+    with connect_api(current_user) as conn, conn.cursor() as cur:
         cur.execute(
             """
             UPDATE public.invoices
@@ -126,6 +127,6 @@ def create_invoice(body: InvoiceCreate = Body(...), current_user: dict = Depends
 @router.get("/")
 def list_invoices(current_user: dict = Depends(get_current_user)):
     agency_id = current_user["agency_id"]
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+    with connect_api(current_user) as conn, conn.cursor() as cur:
         cur.execute("SELECT id, invoice_id, payment_status FROM public.invoices WHERE agency_id = %s ORDER BY id DESC", (agency_id,))
         return {"invoices": cur.fetchall()}

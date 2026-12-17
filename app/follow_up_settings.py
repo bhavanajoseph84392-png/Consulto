@@ -6,12 +6,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.auth import get_current_user
+from app.db import connect_api
 
 router = APIRouter(prefix="/follow-up-settings", tags=["follow-up-settings"])
 
 
-def get_conn():
-    return psycopg.connect(os.environ["DATABASE_URL"])
+def get_conn(current_user):
+    return connect_api(current_user)
 
 
 def require_admin(current_user: dict = Depends(get_current_user)) -> dict:
@@ -35,7 +36,7 @@ def update_settings(body: FollowUpSettingsUpdate, current_user: dict = Depends(r
     # Remove duplicates and sort, so [3, 1, 3] is saved as [1, 3].
     days = sorted(set(body.follow_up_days))
 
-    with get_conn() as conn, conn.cursor() as cur:
+    with get_conn(current_user) as conn, conn.cursor() as cur:
         cur.execute(
             """
             UPDATE public.follow_up_settings
@@ -63,7 +64,7 @@ def update_settings(body: FollowUpSettingsUpdate, current_user: dict = Depends(r
 
 @router.get("/")
 def get_settings(current_user: dict = Depends(require_sales_or_admin)):
-    with get_conn() as conn, conn.cursor() as cur:
+    with get_conn(current_user) as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT id, follow_up_days FROM public.follow_up_settings WHERE agency_id = %s",
             (current_user["agency_id"],),

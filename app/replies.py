@@ -5,13 +5,14 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.auth import get_current_user
+from app.db import connect_api
 from app.reply_checker import fetch_replies_from
 
 router = APIRouter(prefix="/replies", tags=["replies"])
 
 
-def get_conn():
-    return psycopg.connect(os.environ["DATABASE_URL"])
+def get_conn(current_user):
+    return connect_api(current_user)
 
 
 def require_admin(current_user: dict = Depends(get_current_user)) -> dict:
@@ -60,7 +61,7 @@ def cancel_scheduled_for_email(cur, agency_id, email: str) -> dict | None:
 
 @router.post("/")
 def reply_received(body: ReplyReceived, current_user: dict = Depends(get_current_user)):
-    with get_conn() as conn, conn.cursor() as cur:
+    with get_conn(current_user) as conn, conn.cursor() as cur:
         result = cancel_scheduled_for_email(cur, current_user["agency_id"], body.email)
     if result is None:
         raise HTTPException(status_code=404, detail="No lead with this email in your agency")
@@ -71,7 +72,7 @@ def reply_received(body: ReplyReceived, current_user: dict = Depends(get_current
 def check_inbox(current_user: dict = Depends(require_admin)):
     agency_id = current_user["agency_id"]
 
-    with get_conn() as conn, conn.cursor() as cur:
+    with get_conn(current_user) as conn, conn.cursor() as cur:
         # Only leads that still have a scheduled follow-up need checking.
         cur.execute(
             """

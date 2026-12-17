@@ -10,6 +10,7 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel
 
 from app.auth import get_current_user
+from app.db import connect_api
 
 load_dotenv()
 
@@ -39,7 +40,7 @@ class TranscriptIngest(BaseModel):
 def create_meeting(meeting: MeetingCreate = Body(...), current_user: dict = Depends(get_current_user)):
     require_admin_or_sales(current_user)
     agency_id = current_user["agency_id"]
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+    with connect_api(current_user) as conn, conn.cursor() as cur:
         if meeting.lead_id:
             cur.execute("SELECT 1 FROM public.leads WHERE id = %s AND agency_id = %s", (meeting.lead_id, agency_id))
             if cur.fetchone() is None:
@@ -58,7 +59,7 @@ def create_meeting(meeting: MeetingCreate = Body(...), current_user: dict = Depe
 @router.get("/")
 def list_meetings(current_user: dict = Depends(get_current_user)):
     agency_id = current_user["agency_id"]
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+    with connect_api(current_user) as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT id, lead_id, calendar_event_id, title, starts_at, created_at FROM public.meetings WHERE agency_id = %s ORDER BY starts_at DESC",
             (agency_id,),
@@ -70,7 +71,7 @@ def list_meetings(current_user: dict = Depends(get_current_user)):
 def ingest_transcript(meeting_id: UUID, body: TranscriptIngest = Body(...), current_user: dict = Depends(get_current_user)):
     require_admin_or_sales(current_user)
     agency_id = current_user["agency_id"]
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+    with connect_api(current_user) as conn, conn.cursor() as cur:
         cur.execute("SELECT 1 FROM public.meetings WHERE id = %s AND agency_id = %s", (meeting_id, agency_id))
         if cur.fetchone() is None:
             raise HTTPException(status_code=404, detail="Meeting not found in your agency")
@@ -89,7 +90,7 @@ def ingest_transcript(meeting_id: UUID, body: TranscriptIngest = Body(...), curr
 @router.get("/{meeting_id}/transcripts")
 def list_transcripts(meeting_id: UUID, current_user: dict = Depends(get_current_user)):
     agency_id = current_user["agency_id"]
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+    with connect_api(current_user) as conn, conn.cursor() as cur:
         cur.execute("SELECT 1 FROM public.meetings WHERE id = %s AND agency_id = %s", (meeting_id, agency_id))
         if cur.fetchone() is None:
             raise HTTPException(status_code=404, detail="Meeting not found in your agency")

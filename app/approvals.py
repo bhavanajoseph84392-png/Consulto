@@ -10,6 +10,7 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel
 
 from app.auth import get_current_user
+from app.db import connect_api
 
 load_dotenv()
 
@@ -55,7 +56,7 @@ def create_approval(body: ApprovalCreate = Body(...), current_user: dict = Depen
     if current_user["role"] not in ("admin", "sales"):
         raise HTTPException(status_code=403, detail="Only admins and sales can request approval")
     agency_id = current_user["agency_id"]
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+    with connect_api(current_user) as conn, conn.cursor() as cur:
         cur.execute(
             """
             INSERT INTO public.approvals (agency_id, item_type, item_id, status)
@@ -70,7 +71,7 @@ def create_approval(body: ApprovalCreate = Body(...), current_user: dict = Depen
 @router.get("/")
 def list_approvals(status: str | None = None, current_user: dict = Depends(get_current_user)):
     agency_id = current_user["agency_id"]
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+    with connect_api(current_user) as conn, conn.cursor() as cur:
         cur.execute(
             """
             SELECT id, item_type, item_id, status, approved_by, decided_at, created_at
@@ -87,7 +88,7 @@ def decide_approval(approval_id: UUID, body: ApprovalDecision = Body(...), curre
     if current_user["role"] != "admin":
         raise HTTPException(status_code=403, detail="Only admins can approve or reject")
     agency_id = current_user["agency_id"]
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+    with connect_api(current_user) as conn, conn.cursor() as cur:
         cur.execute(
             """
             UPDATE public.approvals

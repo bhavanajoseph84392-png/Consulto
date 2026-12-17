@@ -9,13 +9,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.auth import get_current_user
+from app.db import connect_api
 
 router = APIRouter(prefix="/invitations", tags=["invitations"])
 
 
-def get_conn():
-    # Same DATABASE_URL the rest of the app uses.
-    return psycopg.connect(os.environ["DATABASE_URL"])
+def get_conn(current_user):
+    return connect_api(current_user)
 
 
 class InvitationCreate(BaseModel):
@@ -37,7 +37,7 @@ def create_invitation(body: InvitationCreate, current_user: dict = Depends(requi
     token_hash = hashlib.sha256(raw_token.encode()).hexdigest()  # only the hash is stored
     expires_at = datetime.now(timezone.utc) + timedelta(days=7)
 
-    with get_conn() as conn, conn.cursor() as cur:
+    with get_conn(current_user) as conn, conn.cursor() as cur:
         # Block a second pending invitation for the same email in this agency.
         cur.execute(
             """
@@ -74,7 +74,7 @@ def create_invitation(body: InvitationCreate, current_user: dict = Depends(requi
 
 @router.get("/")
 def list_invitations(current_user: dict = Depends(require_admin)):
-    with get_conn() as conn, conn.cursor() as cur:
+    with get_conn(current_user) as conn, conn.cursor() as cur:
         cur.execute(
             """
             SELECT id, email, role, expires_at, created_at
