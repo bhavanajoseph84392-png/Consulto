@@ -6,3 +6,7 @@
 4. CSV imports: fake lead files only. Never import a real client export.
 5. Database: remove any test rows you create, in the same run.
 6. Live pilot with real prospects must not start until the user confirms in writing.
+
+## Test database
+
+Tests use `TEST_DATABASE_URL` only. That database must be separate from the app database, and migrations `001`–`007` must be applied to it once by the owner.

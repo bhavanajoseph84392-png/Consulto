@@ -8,6 +8,14 @@ from dotenv import load_dotenv
 from psycopg.rows import dict_row
 
 load_dotenv()
+_test_db = os.environ.get("TEST_DATABASE_URL", "").strip()
+if not _test_db:
+    raise RuntimeError("TEST_DATABASE_URL is not set; tests will not run against the app database.")
+_app_db = os.environ.get("DATABASE_URL", "").strip()
+if _app_db and _test_db == _app_db:
+    raise RuntimeError("TEST_DATABASE_URL must point to a separate database.")
+os.environ["DATABASE_URL"] = _test_db
+
 # Test-only key: the real TOKEN_ENCRYPTION_KEY stays in the environment.
 os.environ.setdefault("TOKEN_ENCRYPTION_KEY", "consulto-test-only-encryption-key")
 
@@ -15,8 +23,27 @@ from app.auth import get_current_user  # noqa: E402
 from app.main import app  # noqa: E402
 
 
+_verified_db_name: str | None = None
+
+
+def assert_test_database() -> str:
+    global _verified_db_name
+    if _verified_db_name is None:
+        with psycopg.connect(os.environ["TEST_DATABASE_URL"].strip(), row_factory=dict_row) as conn, conn.cursor() as cur:
+            cur.execute("SELECT current_database() AS db")
+            _verified_db_name = cur.fetchone()["db"]
+            print("Test database:", _verified_db_name)
+    return _verified_db_name
+
+
 def owner_conn():
-    return psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row)
+    test_db = os.environ.get("TEST_DATABASE_URL", "").strip()
+    if not test_db:
+        raise RuntimeError("TEST_DATABASE_URL is not set; tests will not run against the app database.")
+    if test_db == os.environ.get("DATABASE_URL", "").strip() and _verified_db_name is None:
+        pass
+    assert_test_database()
+    return psycopg.connect(test_db, row_factory=dict_row)
 
 
 def real_users():
