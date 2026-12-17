@@ -11,6 +11,8 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jwt import PyJWKClient
 from psycopg.rows import dict_row
 
+from app.db import connect_as
+
 load_dotenv()
 
 SUPABASE_URL = os.getenv("SUPABASE_URL")
@@ -64,10 +66,7 @@ def get_current_user(
         )
 
     try:
-        with psycopg.connect(
-            DATABASE_URL,
-            row_factory=dict_row
-        ) as connection:
+        with connect_as(user_id) as connection:
 
             with connection.cursor() as cursor:
                 cursor.execute(

@@ -17,10 +17,10 @@ Consulto connects to that existing application in two directions:
 
 - **Documentation:** this README is the current work product.
 - **Database tables:** the migrations define 30 tables in total: 29 in `migrations/001_initial_schema.sql` and the Do Not Email table in `migrations/002_do_not_email.sql`. The schema tables are classified below by feature status; a table existing in a migration does not mean its application feature is complete.
-- **Application features:** implemented in the current FastAPI app: leads (list, create, status update), invitations, follow-ups (schedule and stop), follow-up templates and settings, recording a client reply through the API, and Do Not Email. The follow-up sender is still a stub: it prints the email details and does not send email.
+- **Application features:** implemented in the current FastAPI app: leads (list, create, status update), invitations, follow-ups (schedule and stop), follow-up templates and settings, recording a client reply through the API, and Do Not Email. The follow-up sender sends due follow-ups via Gmail SMTP (`smtp.gmail.com:465`); `EMAIL_MODE` defaults to `test` (only sending to `TEST_RECIPIENTS`), and `live` sends to any recipient.
 - **To build:** estimates and proposals, rules and lessons, the chat agent, payments and project start, cost and quality features. Consulto's integration with the external project-management application is also planned.
 
-## Tools
+## External services
 
 | Tool | Who runs it (Code or AI) | Why |
 |------|--------------------------|-----|
@@ -28,7 +28,7 @@ Consulto connects to that existing application in two directions:
 | PostgreSQL with pgvector on Supabase or Neon | Code | The only database; stores all tables and vector data. |
 | Gmail API, IMAP, POP, SMTP | Code | Reads and sends emails for the connected inboxes. |
 | Google Sheets API | Code | Reads the Leads sheet for import and cleaning. |
-| Trello | Code | Project and task management, including boards, lists and cards. Integration credentials are stored locally in `.env`. |
+| Trello | Code | Project and task management, including boards, lists and cards. Per-user integration tokens are encrypted at rest in the database. |
 | Fathom API | Code | Gets meeting recordings and transcripts. |
 | Zoom API | Code | Gets meeting recordings and transcripts. |
 | Google Calendar API | Code | Gets meeting details to match transcripts to meetings. |
@@ -37,16 +37,6 @@ Consulto connects to that existing application in two directions:
 | Claude Code | Development helper, not part of the app | Helps write code; not used at runtime. |
 
 > The rows above are the planned tool set. Check each one against the source code in this repository.
-
-## AI models
-
-| Job | Model name |
-|-----|------------|
-| Email classification | nvidia/nemotron-3-nano-30b-a3b |
-| Meeting summaries and points | nvidia/nemotron-3-ultra-550b-a55b:free |
-| Draft writing | nvidia/nemotron-3.5-lightning:free |
-
-> Application code exists in this repository, but these model names do not appear in the current code or configuration, so they cannot be checked against it yet. The ground rules say the README must match the code, so re-check these names when the AI features are added.
 
 ## Environment variables
 
@@ -116,7 +106,7 @@ This setup covers Consulto only. The external project-management application is 
    - **Why:** Git downloads the project and tracks changes.
 2. **Install PostgreSQL:** install from the official site or use a confirmed PostgreSQL service. Check with `psql --version`. It should print a version. The required PostgreSQL version and live-link host are not yet specified.
    - **Why:** PostgreSQL is the only allowed database for Consulto.
-3. **Install the runtime:** Python 3.11 (the version used in development). The libraries, including FastAPI, are listed in `requirements.txt`.
+3. **Install the runtime:** Use the Python version your venv runs (3.12 in development). The libraries, including FastAPI, are listed in `requirements.txt`.
    - **Why:** the app code cannot run without its runtime.
 4. **Install VS Code:** install from the official site, then open its terminal from Terminal > New Terminal.
    - **Why:** VS Code lets you open the folder and run commands in one place.
@@ -209,7 +199,7 @@ This section runs Consulto only. The external project-management application is 
 | `POST /follow-ups/stop/{lead_id}` | Cancels the lead's scheduled follow-ups in the requesting user's agency, saving the reason. Restricted to users with the `admin` or `sales` role. |
 | `PUT /follow-up-settings/` | Sets the agency's follow-up days (1, 3 or 5). Duplicates are removed and the list is sorted. Restricted to users with the `admin` role. |
 | `GET /follow-up-settings/` | Returns the agency's follow-up days. Restricted to users with the `admin` or `sales` role. |
-| `POST /replies/` | Accepts a reply email address through the API and cancels that lead's scheduled follow-ups in the requesting user's agency. It does not read an inbox or automatically detect incoming replies. Any logged-in user in the agency may call it. |
+| `POST /replies/` | Accepts a reply email address through the API and cancels that lead's scheduled follow-ups in the requesting user's agency. Any logged-in user in the agency may call it. `POST /replies/check-inbox/` (admin-only) reads the Gmail IMAP `INBOX` read-only for replies from leads with scheduled follow-ups and cancels them. |
 | `POST /follow-up-sender/run-due/` | Selects due follow-ups with active templates, prints the email details using a stub, and marks processed follow-ups `sent`; no email is delivered. Restricted to users with the `admin` role. |
 | `POST /do-not-email/` | Saves an email address as Do Not Email and cancels that address's scheduled follow-ups. Restricted to users with the `admin` or `sales` role. |
 
@@ -283,3 +273,92 @@ Access is checked in the database, not only in the frontend, so a user cannot sk
 - Secrets are encrypted in the app and never stored in plain text or committed to GitHub.
 - The migration-defined tables have RLS enabled, but this does not by itself prove that API requests are being restricted by PostgreSQL RLS. The API currently filters its queries by the authenticated user's `agency_id` in application code. Confirm the database role used by `DATABASE_URL` and test with a non-owner role before claiming that RLS is enforced for API connections.
 
+
+## Database tables
+
+| Table | Purpose | Migration file |
+|---|---|---|
+| `agencies` | Stores agency tenant records | `migrations/001_initial_schema.sql` |
+| `ai_calls` | Logs AI model usage, tokens, and cost | `migrations/001_initial_schema.sql` |
+| `ai_corrections` | Stores human corrections to AI outputs | `migrations/001_initial_schema.sql` |
+| `approvals` | Tracks approval requests and decisions for drafts, scopes, and estimates | `migrations/001_initial_schema.sql` |
+| `audit_logs` | Records audit trail events | `migrations/001_initial_schema.sql` |
+| `budget_conflicts` | Stores budget conflicts linked to meetings | `migrations/001_initial_schema.sql` |
+| `email_inboxes` | Links emails to inboxes | `migrations/001_initial_schema.sql` |
+| `emails` | Stores incoming and outgoing emails | `migrations/001_initial_schema.sql` |
+| `estimates` | Stores feature hour estimates and correction links | `migrations/001_initial_schema.sql` |
+| `follow_up_settings` | Stores per-agency follow-up day schedules | `migrations/001_initial_schema.sql` |
+| `follow_up_templates` | Stores reusable follow-up email templates | `migrations/001_initial_schema.sql` |
+| `follow_ups` | Tracks scheduled follow-ups for leads | `migrations/001_initial_schema.sql` |
+| `google_sheets` | Stores connected Google Sheets metadata | `migrations/001_initial_schema.sql` |
+| `inboxes` | Stores connected email inboxes | `migrations/001_initial_schema.sql` |
+| `integrations` | Stores encrypted third-party integration tokens per user | `migrations/001_initial_schema.sql` |
+| `invitations` | Tracks user invitations to an agency | `migrations/001_initial_schema.sql` |
+| `invoices` | Tracks Stripe invoices and payment status | `migrations/001_initial_schema.sql` |
+| `leads` | Stores agency sales leads | `migrations/001_initial_schema.sql` |
+| `lessons` | Stores lessons learned from AI corrections | `migrations/001_initial_schema.sql` |
+| `meeting_points` | Stores key points extracted from meetings | `migrations/001_initial_schema.sql` |
+| `meetings` | Stores agency meetings | `migrations/001_initial_schema.sql` |
+| `price_rules` | Stores per-agency hourly rate, taxes, and discount limits | `migrations/001_initial_schema.sql` |
+| `review_requests` | Tracks client review requests | `migrations/001_initial_schema.sql` |
+| `scope_of_work` | Stores scope of work drafts for leads | `migrations/001_initial_schema.sql` |
+| `script_library` | Stores reusable scripts | `migrations/001_initial_schema.sql` |
+| `sheet_access` | Tracks user access to Google Sheets | `migrations/001_initial_schema.sql` |
+| `transcripts` | Stores meeting transcripts | `migrations/001_initial_schema.sql` |
+| `user_inboxes` | Links users to email inboxes | `migrations/001_initial_schema.sql` |
+| `users` | Stores agency users and roles | `migrations/001_initial_schema.sql` |
+| `do_not_email` | Stores suppressed email addresses per agency | `migrations/002_do_not_email.sql` |
+
+*(Migrations `003_transcripts_unique_per_meeting.sql`, `004_invoice_pending_and_customer.sql`, and `005_rls_api_role.sql` add constraints, columns, and the `consulto_app` RLS role without creating new tables.)*
+
+## External services (API endpoints)
+
+| Method | Path | Role required | Purpose |
+|---|---|---|---|
+| `GET` | `/health` | Public | Health check |
+| `POST` | `/integrations/` | Caller's agency | Store encrypted integration token |
+| `GET` | `/integrations/` | Caller's agency | List user's integrations |
+| `GET` | `/leads/` | Caller's agency | List leads |
+| `POST` | `/leads/` | Caller's agency (admin/sales) | Create a lead |
+| `PATCH` | `/leads/{lead_id}` | Caller's agency (admin/sales) | Update lead status |
+| `GET` | `/invitations/` | Admin-only | List invitations |
+| `POST` | `/invitations/` | Admin-only | Create an invitation |
+| `POST` | `/follow-ups/` | Caller's agency | Schedule a follow-up |
+| `GET` | `/follow-ups/` | Caller's agency | List follow-ups |
+| `POST` | `/follow-up-templates/` | Admin-only | Create follow-up template |
+| `GET` | `/follow-up-templates/` | Caller's agency | List follow-up templates |
+| `PUT` | `/follow-up-settings/` | Admin-only | Update follow-up settings |
+| `GET` | `/follow-up-settings/` | Caller's agency | Get follow-up settings |
+| `POST` | `/replies/check-inbox/` | Admin-only | Check inbox for replies |
+| `POST` | `/follow-up-sender/send` | Admin-only | Send pending follow-ups |
+| `POST` | `/do-not-email/` | Caller's agency | Add address to Do Not Email |
+| `GET` | `/do-not-email/` | Caller's agency | List Do Not Email addresses |
+| `POST` | `/meetings/` | Caller's agency | Create a meeting |
+| `GET` | `/meetings/` | Caller's agency | List meetings |
+| `POST` | `/scope/` | Caller's agency | Create scope of work |
+| `GET` | `/scope/` | Caller's agency | List scopes of work |
+| `PUT` | `/estimates/price-rules` | Admin-only | Upsert agency price rules |
+| `GET` | `/estimates/price-rules` | Admin-only | Get agency price rules |
+| `POST` | `/estimates/` | Caller's agency (admin/sales) | Create an estimate |
+| `GET` | `/estimates/` | Caller's agency | List estimates |
+| `POST` | `/proposals/` | Caller's agency | Create a proposal |
+| `GET` | `/proposals/` | Caller's agency | List proposals |
+| `POST` | `/approvals/` | Caller's agency (admin/sales) | Request approval |
+| `GET` | `/approvals/` | Caller's agency | List approvals |
+| `POST` | `/approvals/{approval_id}/decide` | Admin-only | Approve or reject a pending request |
+| `POST` | `/lessons/corrections` | Caller's agency (admin/sales) | Record an AI correction |
+| `POST` | `/lessons/` | Admin-only | Create a lesson |
+| `POST` | `/lessons/from-correction/{correction_id}` | Admin-only | Create a lesson from a correction |
+| `GET` | `/lessons/` | Caller's agency | List lessons |
+| `POST` | `/invoices/` | Admin-only | Create a Stripe test-mode invoice |
+| `GET` | `/invoices/` | Caller's agency | List invoices |
+| `POST` | `/sheets/` | Caller's agency | Connect a Google Sheet |
+| `GET` | `/sheets/` | Caller's agency | List connected Google Sheets |
+
+## Email classification model
+
+TBD: model name to be chosen by the project owner.
+
+## Stripe
+
+Stripe runs in test mode only. Only sk_test_ keys are accepted.

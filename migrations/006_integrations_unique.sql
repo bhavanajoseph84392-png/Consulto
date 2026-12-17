@@ -1,0 +1,2 @@
+-- No-op: the UNIQUE (user_id, provider) constraint is already created by migrations/001_initial_schema.sql.
+-- Kept so the migration order stays the same.

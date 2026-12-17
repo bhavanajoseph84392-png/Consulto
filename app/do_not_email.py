@@ -5,12 +5,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.auth import get_current_user
+from app.db import connect_api
 
 router = APIRouter(prefix="/do-not-email", tags=["do-not-email"])
 
 
-def get_conn():
-    return psycopg.connect(os.environ["DATABASE_URL"])
+def get_conn(current_user):
+    return connect_api(current_user)
 
 
 def require_sales_or_admin(current_user: dict = Depends(get_current_user)) -> dict:
@@ -28,7 +29,7 @@ def add_do_not_email(body: DoNotEmailCreate, current_user: dict = Depends(requir
     agency_id = current_user["agency_id"]
     email = body.email.strip().lower()
 
-    with get_conn() as conn, conn.cursor() as cur:
+    with get_conn(current_user) as conn, conn.cursor() as cur:
         
         cur.execute(
             """

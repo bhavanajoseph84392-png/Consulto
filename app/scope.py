@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from app.approvals import has_approved
 from app.auth import get_current_user
+from app.db import connect_api
 
 load_dotenv()
 
@@ -51,7 +52,7 @@ def draft_scope(body: ScopeDraft = Body(...), current_user: dict = Depends(get_c
     """Create draft scope sections from a meeting's transcripts. Does not mark as approved."""
     require_sales_or_admin(current_user)
     agency_id = current_user["agency_id"]
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+    with connect_api(current_user) as conn, conn.cursor() as cur:
         cur.execute("SELECT 1 FROM public.leads WHERE id = %s AND agency_id = %s", (body.lead_id, agency_id))
         if cur.fetchone() is None:
             raise HTTPException(status_code=404, detail="Lead not found in your agency")
@@ -106,7 +107,7 @@ def draft_scope(body: ScopeDraft = Body(...), current_user: dict = Depends(get_c
 @router.get("/{lead_id}")
 def get_scope(lead_id: UUID, final: bool = False, current_user: dict = Depends(get_current_user)):
     agency_id = current_user["agency_id"]
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+    with connect_api(current_user) as conn, conn.cursor() as cur:
         cur.execute(
             """
             SELECT s.id, s.lead_id, s.meeting_id, s.section, s.content, s.edited_by, s.updated_at

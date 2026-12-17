@@ -11,6 +11,7 @@ from psycopg.rows import dict_row
 
 
 from app.auth import get_current_user
+from app.db import connect_api
 
 load_dotenv()
 
@@ -50,10 +51,7 @@ def get_leads(
         )
 
     try:
-        with psycopg.connect(
-            database_url,
-            row_factory=dict_row
-        ) as connection:
+        with connect_api(current_user) as connection:
 
             with connection.cursor() as cursor:
                 cursor.execute(
@@ -111,10 +109,7 @@ def create_lead(
         )
 
     try:
-        with psycopg.connect(
-            database_url,
-            row_factory=dict_row
-        ) as connection:
+        with connect_api(current_user) as connection:
 
             with connection.cursor() as cursor:
                 cursor.execute(
@@ -200,10 +195,7 @@ def update_lead_status(
         )
 
     try:
-        with psycopg.connect(
-            database_url,
-            row_factory=dict_row
-        ) as connection:
+        with connect_api(current_user) as connection:
 
             with connection.cursor() as cursor:
                 cursor.execute(

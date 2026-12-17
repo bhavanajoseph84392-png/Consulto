@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from app.approvals import latest_status
 from app.auth import get_current_user
+from app.db import connect_api
 
 load_dotenv()
 
@@ -27,7 +28,7 @@ def draft_proposal(body: ProposalDraft = Body(...), current_user: dict = Depends
     if current_user["role"] not in ("admin", "sales"):
         raise HTTPException(status_code=403, detail="Only admins and sales can draft proposals")
     agency_id = current_user["agency_id"]
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+    with connect_api(current_user) as conn, conn.cursor() as cur:
         cur.execute("SELECT full_name, company FROM public.leads WHERE id = %s AND agency_id = %s", (body.lead_id, agency_id))
         lead = cur.fetchone()
         if lead is None:

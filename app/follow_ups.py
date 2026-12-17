@@ -8,12 +8,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.auth import get_current_user
+from app.db import connect_api
 
 router = APIRouter(prefix="/follow-ups", tags=["follow-ups"])
 
 
-def get_conn():
-    return psycopg.connect(os.environ["DATABASE_URL"])
+def get_conn(current_user):
+    return connect_api(current_user)
 
 
 def require_sales_or_admin(current_user: dict = Depends(get_current_user)) -> dict:
@@ -32,7 +33,7 @@ def create_follow_up(body: FollowUpCreate, current_user: dict = Depends(require_
     now = datetime.now(timezone.utc)  # the moment the proposal goes out
     due_at = now + timedelta(days=body.days_after)
 
-    with get_conn() as conn, conn.cursor() as cur:
+    with get_conn(current_user) as conn, conn.cursor() as cur:
         # follow_ups has no agency_id, so check the lead's agency instead.
         cur.execute(
             "SELECT 1 FROM public.leads WHERE id = %s AND agency_id = %s",
@@ -58,7 +59,7 @@ def create_follow_up(body: FollowUpCreate, current_user: dict = Depends(require_
 
 @router.get("/")
 def list_follow_ups(lead_id: Optional[UUID] = None, current_user: dict = Depends(require_sales_or_admin)):
-    with get_conn() as conn, conn.cursor() as cur:
+    with get_conn(current_user) as conn, conn.cursor() as cur:
         # Join through leads so only this agency's follow-ups are returned.
         cur.execute(
             """
@@ -93,7 +94,7 @@ def stop_follow_ups(
     body: FollowUpStop,
     current_user: dict = Depends(require_sales_or_admin),
 ):
-    with get_conn() as conn, conn.cursor() as cur:
+    with get_conn(current_user) as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT 1 FROM public.leads WHERE id = %s AND agency_id = %s",
             (lead_id, current_user["agency_id"]),
