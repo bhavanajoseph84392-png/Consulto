@@ -355,10 +355,6 @@ Access is checked in the database, not only in the frontend, so a user cannot sk
 | `POST` | `/sheets/` | Caller's agency | Connect a Google Sheet |
 | `GET` | `/sheets/` | Caller's agency | List connected Google Sheets |
 
-## Email classification model
-
-`nvidia/nemotron-3-nano-30b-a3b` (with code keyword fallback in `app/leads.py`).
-
 ## Stripe
 
 Stripe runs in test mode only. Only sk_test_ keys are accepted.
