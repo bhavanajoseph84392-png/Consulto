@@ -57,6 +57,24 @@ def create_approval(body: ApprovalCreate = Body(...), current_user: dict = Depen
         raise HTTPException(status_code=403, detail="Only admins and sales can request approval")
     agency_id = current_user["agency_id"]
     with connect_api(current_user) as conn, conn.cursor() as cur:
+        if body.item_type == "draft":
+            cur.execute("SELECT 1 FROM public.leads WHERE id = %s AND agency_id = %s", (body.item_id, agency_id))
+        elif body.item_type == "scope":
+            cur.execute(
+                """
+                SELECT 1 FROM public.scope_of_work s
+                JOIN public.leads l ON l.id = s.lead_id
+                WHERE s.id = %s AND l.agency_id = %s
+                """,
+                (body.item_id, agency_id),
+            )
+        else:
+            cur.execute(
+                "SELECT 1 FROM public.estimates WHERE id = %s AND agency_id = %s",
+                (body.item_id, agency_id),
+            )
+        if cur.fetchone() is None:
+            raise HTTPException(status_code=404, detail="Item to approve was not found in your agency")
         cur.execute(
             """
             INSERT INTO public.approvals (agency_id, item_type, item_id, status)
