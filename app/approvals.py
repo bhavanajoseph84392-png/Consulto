@@ -28,6 +28,19 @@ def has_approved(cur, agency_id, item_type: str, item_id: UUID) -> bool:
     return cur.fetchone() is not None
 
 
+def latest_status(cur, agency_id, item_type: str, item_id: UUID) -> str | None:
+    cur.execute(
+        """
+        SELECT status FROM public.approvals
+        WHERE agency_id = %s AND item_type = %s AND item_id = %s
+        ORDER BY created_at DESC LIMIT 1
+        """,
+        (agency_id, item_type, item_id),
+    )
+    row = cur.fetchone()
+    return row["status"] if row else None
+
+
 class ApprovalCreate(BaseModel):
     item_type: Literal["draft", "scope", "estimate"]
     item_id: UUID
