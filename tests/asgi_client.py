@@ -8,6 +8,8 @@ from dotenv import load_dotenv
 from psycopg.rows import dict_row
 
 load_dotenv()
+# Test-only key: the real TOKEN_ENCRYPTION_KEY stays in the environment.
+os.environ.setdefault("TOKEN_ENCRYPTION_KEY", "consulto-test-only-encryption-key")
 
 from app.auth import get_current_user  # noqa: E402
 from app.main import app  # noqa: E402

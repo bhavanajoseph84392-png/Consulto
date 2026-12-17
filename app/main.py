@@ -1,4 +1,6 @@
 from fastapi import FastAPI
+from app.crypto import require_token_key
+from app.integrations import router as integrations_router
 from app.leads import router as leads_router
 from app.invitations import router as invitations_router
 from app.follow_ups import router as follow_ups_router
@@ -16,8 +18,11 @@ from app.lessons import router as lessons_router
 from app.invoices import router as invoices_router
 from app.sheets import router as sheets_router
 
+require_token_key()
+
 app = FastAPI()
 
+app.include_router(integrations_router)
 app.include_router(leads_router)
 app.include_router(invitations_router)
 app.include_router(follow_ups_router)
