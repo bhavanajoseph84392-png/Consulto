@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Consulto — Agency AI Workspace</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --ok: #22c55e; --warn: #f59e0b; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
+    nav { width: 220px; background: #0b1120; border-right: 1px solid var(--border); padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+    nav h1 { font-size: 18px; margin: 0 0 12px; color: var(--accent); }
+    nav button { background: transparent; border: 1px solid transparent; color: var(--muted); text-align: left; padding: 9px 12px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+    nav button.active, nav button:hover { background: var(--card); color: var(--text); border-color: var(--border); }
+    main { flex: 1; padding: 24px; max-width: 1000px; }
+    .topbar { display: flex; gap: 10px; align-items: center; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+    .topbar input { flex: 1; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--card); color: var(--text); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+    .card h2 { margin: 0 0 12px; font-size: 16px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    input, select, textarea { padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); background: #0f172a; color: var(--text); font-size: 13px; }
+    textarea { width: 100%; min-height: 70px; }
+    button.primary { background: var(--accent); color: #0f172a; border: none; padding: 8px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    pre { background: #0b1120; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 12px; color: #cbd5e1; border: 1px solid var(--border); }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; background: #0369a1; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <nav>
+    <h1>Consulto</h1>
+    <button class="active" onclick="showTab('leads', this)">Leads & Inbox</button>
+    <button onclick="showTab('meetings', this)">Meetings & Transcripts</button>
+    <button onclick="showTab('scope', this)">Scope of Work</button>
+    <button onclick="showTab('estimates', this)">Estimates & Proposals</button>
+    <button onclick="showTab('followups', this)">Follow-ups & Replies</button>
+    <button onclick="showTab('approvals', this)">Approvals & Lessons</button>
+    <button onclick="showTab('admin', this)">Admin & Settings</button>
+  </nav>
+  <main>
+    <div class="topbar">
+      <span class="badge">JWT</span>
+      <input id="jwt" type="password" placeholder="Paste Bearer token (from Supabase Auth)" />
+      <button class="primary" onclick="api('GET', '/health', null, 'healthOut')">Check API</button>
+    </div>
+
+    <section id="tab-leads" class="tab">
+      <div class="card">
+        <h2>Leads</h2>
+        <div class="row">
+          <input id="leadName" placeholder="Full name" />
+          <input id="leadCompany" placeholder="Company" />
+          <input id="leadEmail" placeholder="Email" />
+          <input id="leadPhone" placeholder="Phone" />
+          <button class="primary" onclick="createLead()">Add Lead</button>
+          <button class="primary" onclick="api('GET', '/leads/', null, 'leadsOut')">Refresh</button>
+        </div>
+        <pre id="leadsOut">Click Refresh to load leads.</pre>
+      </div>
+      <div class="card">
+        <h2>Classify Email (B1)</h2>
+        <div class="row">
+          <input id="clsSubj" placeholder="Subject" style="flex:1" />
+          <button class="primary" onclick="classifyEmail()">Classify</button>
+        </div>
+        <textarea id="clsBody" placeholder="Email body..."></textarea>
+        <pre id="clsOut"></pre>
+      </div>
+    </section>
+
+    <section id="tab-meetings" class="tab hidden">
+      <div class="card">
+        <h2>Meetings & Transcripts</h2>
+        <div class="row">
+          <input id="mtgTitle" placeholder="Meeting title" />
+          <input id="mtgStart" placeholder="2026-02-01T10:00:00Z" />
+          <button class="primary" onclick="createMeeting()">Create Meeting</button>
+          <button class="primary" onclick="api('GET', '/meetings/', null, 'mtgOut')">List Meetings</button>
+        </div>
+        <pre id="mtgOut"></pre>
+      </div>
+    </section>
+
+    <section id="tab-scope" class="tab hidden">
+      <div class="card">
+        <h2>Scope of Work (6 Sections & Locks)</h2>
+        <div class="row">
+          <input id="scopeLeadId" placeholder="Lead UUID" style="flex:1" />
+          <button class="primary" onclick="api('GET', '/scope/' + val('scopeLeadId'), null, 'scopeOut')">Load Scope</button>
+          <button class="primary" onclick="api('GET', '/scope/' + val('scopeLeadId') + '/versions', null, 'scopeOut')">Versions</button>
+        </div>
+        <pre id="scopeOut"></pre>
+      </div>
+    </section>
+
+    <section id="tab-estimates" class="tab hidden">
+      <div class="card">
+        <h2>Estimates & Discount Check</h2>
+        <div class="row">
+          <input id="estFeature" placeholder="Feature name" />
+          <input id="estHours" type="number" placeholder="Hours" />
+          <button class="primary" onclick="createEstimate()">Create Estimate</button>
+          <button class="primary" onclick="api('GET', '/estimates/', null, 'estOut')">List</button>
+        </div>
+        <pre id="estOut"></pre>
+      </div>
+    </section>
+
+    <section id="tab-followups" class="tab hidden">
+      <div class="card">
+        <h2>Follow-ups & Replies</h2>
+        <div class="row">
+          <button class="primary" onclick="api('GET', '/follow-ups/', null, 'fuOut')">List Follow-ups</button>
+          <button class="primary" onclick="api('GET', '/follow-ups/due', null, 'fuOut')">Check Due</button>
+        </div>
+        <pre id="fuOut"></pre>
+      </div>
+    </section>
+
+    <section id="tab-approvals" class="tab hidden">
+      <div class="card">
+        <h2>Approvals & Lessons</h2>
+        <div class="row">
+          <button class="primary" onclick="api('GET', '/approvals/', null, 'appOut')">Approvals Queue</button>
+          <button class="primary" onclick="api('GET', '/lessons/', null, 'appOut')">Lessons</button>
+          <button class="primary" onclick="api('GET', '/lessons/edits-over-time', null, 'appOut')">Edit Rate Chart</button>
+        </div>
+        <pre id="appOut"></pre>
+      </div>
+    </section>
+
+    <section id="tab-admin" class="tab hidden">
+      <div class="card">
+        <h2>Admin: Invitations, Audit Logs & Invoices</h2>
+        <div class="row">
+          <button class="primary" onclick="api('GET', '/invitations/', null, 'admOut')">Invitations</button>
+          <button class="primary" onclick="api('GET', '/integrations/audit-logs', null, 'admOut')">Audit Logs</button>
+          <button class="primary" onclick="api('GET', '/invoices/', null, 'admOut')">Invoices</button>
+        </div>
+        <pre id="admOut"></pre>
+      </div>
+    </section>
+
+    <pre id="healthOut" class="hidden"></pre>
+  </main>
+
+  <script>
+    const val = (id) => document.getElementById(id).value.trim();
+    function showTab(name, btn) {
+      document.querySelectorAll('.tab').forEach(el => el.classList.add('hidden'));
+      document.getElementById('tab-' + name).classList.remove('hidden');
+      document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+    async function api(method, path, body, outId) {
+      const headers = { 'Content-Type': 'application/json' };
+      const jwt = val('jwt');
+      if (jwt) headers['Authorization'] = 'Bearer ' + jwt;
+      const res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+      const data = await res.json().catch(() => ({}));
+      const out = document.getElementById(outId);
+      out.classList.remove('hidden');
+      out.textContent = JSON.stringify({ status: res.status, data }, null, 2);
+    }
+    const createLead = () => api('POST', '/leads/', { full_name: val('leadName'), company: val('leadCompany'), email: val('leadEmail'), phone: val('leadPhone'), status: 'new' }, 'leadsOut');
+    const classifyEmail = () => api('POST', '/leads/emails/classify', { subject: val('clsSubj'), body: val('clsBody') }, 'clsOut');
+    const createMeeting = () => api('POST', '/meetings/', { title: val('mtgTitle'), starts_at: val('mtgStart') || '2026-02-01T10:00:00Z' }, 'mtgOut');
+    const createEstimate = () => api('POST', '/estimates/', { feature_name: val('estFeature'), updated_hours: Number(val('estHours') || 0) }, 'estOut');
+  </script>
+</body>
+</html>
