@@ -85,6 +85,18 @@ def lesson_from_correction(correction_id: UUID, current_user: dict = Depends(get
             raise HTTPException(status_code=404, detail="Correction not found in your agency")
         cur.execute(
             """
+            SELECT id, agency_id, description, reason, draft_type, correction_id, created_by, status, created_at
+            FROM public.lessons
+            WHERE agency_id = %s AND correction_id = %s
+            ORDER BY created_at LIMIT 1
+            """,
+            (agency_id, correction_id),
+        )
+        existing = cur.fetchone()
+        if existing:
+            return existing
+        cur.execute(
+            """
             INSERT INTO public.lessons (agency_id, description, reason, draft_type, correction_id, created_by, status)
             VALUES (%s,%s,%s,%s,%s,%s,'active')
             RETURNING id, agency_id, description, reason, draft_type, correction_id, created_by, status, created_at
