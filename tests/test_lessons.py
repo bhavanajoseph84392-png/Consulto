@@ -98,6 +98,11 @@ class LessonsFromCorrectionsTests(unittest.TestCase):
         self.assertFalse(res["should_save"])
         self.assertEqual(res["reason_code"], "spelling_only")
 
+        status_cs, res_cs = call("POST", f"/lessons/evaluate-correction/{corr['id']}?client_specific=true", user=self.admin)
+        self.assertEqual(status_cs, 200)
+        self.assertTrue(res_cs["should_save"])
+        self.assertEqual(res_cs["reason_code"], "client_specific")
+
         corr2_id = self._correction()
         status, res2 = call("POST", f"/lessons/evaluate-correction/{corr2_id}", user=self.admin)
         self.assertEqual(status, 200)
@@ -123,6 +128,25 @@ class LessonsFromCorrectionsTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertNotIn("improved", ba)
         self.assertEqual(ba["changed_words"], ["- AI", "+ corrected"])
+        self.assertEqual(ba["edit_rate"], 0.67)
+
+        unique_ctx = f"cmp-{uuid.uuid4().hex[:8]}"
+        _, few = call("GET", f"/lessons/draft-comparison?draft_type={unique_ctx}", user=self.sales)
+        self.assertFalse(few["improved"])
+        self.assertIn("message", few)
+
+        for ai_txt, corr_txt in [
+            ("one two three four", "one five six four"),
+            ("one two three four", "one five six four"),
+            ("one two three four", "one two three four"),
+            ("one two three four", "one two three four"),
+        ]:
+            _, c = call("POST", "/lessons/corrections", body={"context_type": unique_ctx, "ai_output": ai_txt, "corrected_output": corr_txt}, user=self.sales)
+            self.correction_ids.append(c["id"])
+        s_cmp, cmp_res = call("GET", f"/lessons/draft-comparison?draft_type={unique_ctx}", user=self.sales)
+        self.assertEqual(s_cmp, 200)
+        self.assertTrue(cmp_res["improved"])
+        self.assertGreater(cmp_res["first_half_avg"], cmp_res["second_half_avg"])
 
         _, l1 = call("POST", "/lessons/", body={"correction_id": c1, "description": "Prefer concise A", "draft_type": "email"}, user=self.admin)
         _, l2 = call("POST", "/lessons/", body={"correction_id": c2, "description": "Prefer concise B", "draft_type": "email"}, user=self.admin)
@@ -146,6 +170,7 @@ class LessonsFromCorrectionsTests(unittest.TestCase):
         status, chart = call("GET", "/lessons/edits-over-time", user=self.sales)
         self.assertEqual(status, 200)
         self.assertTrue(len(chart["series"]) >= 1)
+        self.assertIn("avg_edit_rate", chart["series"][0])
 
     def test_agency_isolation_for_new_get_endpoints(self):
         agency_b_id = str(uuid.uuid4())
@@ -192,6 +217,43 @@ class LessonsFromCorrectionsTests(unittest.TestCase):
         s_chart, chart = call("GET", "/lessons/edits-over-time", user=other_admin)
         self.assertEqual(s_chart, 200)
         self.assertGreaterEqual(sum(p["count"] for p in chart["series"]), 1)
+
+    def test_h2_client_specific_edit(self):
+        status, corr = call(
+            "POST", "/lessons/corrections",
+            body={"context_type": "email", "ai_output": "Hello client, we will send the draft.", "corrected_output": "Hello client, we will send teh draft."},
+            user=self.sales,
+        )
+        self.assertEqual(status, 200)
+        self.correction_ids.append(corr["id"])
+        status_cs, res_cs = call("POST", f"/lessons/evaluate-correction/{corr['id']}?client_specific=true&client_name=AcmeCo", user=self.admin)
+        self.assertEqual(status_cs, 200)
+        self.assertTrue(res_cs["should_save"])
+        self.assertEqual(res_cs["reason_code"], "client_specific")
+        self.assertIn("[client: AcmeCo]", res_cs["reason"])
+
+        status_no, res_no = call("POST", f"/lessons/evaluate-correction/{corr['id']}?client_specific=false&client_name=AcmeCo", user=self.admin)
+        self.assertEqual(status_no, 200)
+        self.assertFalse(res_no["should_save"])
+        self.assertIsNone(res_no["reason"])
+
+    def test_h5_edit_rate_and_draft_comparison(self):
+        unique_ctx = f"cmp-{uuid.uuid4().hex[:8]}"
+        _, few = call("GET", f"/lessons/draft-comparison?draft_type={unique_ctx}", user=self.sales)
+        self.assertFalse(few["improved"])
+        self.assertIn("message", few)
+        for ai_txt, corr_txt in [
+            ("one two three four", "one five six four"),
+            ("one two three four", "one five six four"),
+            ("one two three four", "one two three four"),
+            ("one two three four", "one two three four"),
+        ]:
+            _, c = call("POST", "/lessons/corrections", body={"context_type": unique_ctx, "ai_output": ai_txt, "corrected_output": corr_txt}, user=self.sales)
+            self.correction_ids.append(c["id"])
+        s_cmp, cmp_res = call("GET", f"/lessons/draft-comparison?draft_type={unique_ctx}", user=self.sales)
+        self.assertEqual(s_cmp, 200)
+        self.assertTrue(cmp_res["improved"])
+        self.assertGreater(cmp_res["first_half_avg"], cmp_res["second_half_avg"])
 
 
 if __name__ == "__main__":

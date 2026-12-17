@@ -1,7 +1,7 @@
 import unittest
 import uuid
 
-from tests.asgi_client import call, owner_conn, real_users, test_email
+from tests.asgi_client import call, owner_conn, real_users
 
 
 class ApprovalGateTests(unittest.TestCase):
@@ -30,7 +30,7 @@ class ApprovalGateTests(unittest.TestCase):
     def _create_lead_scope(self):
         status, data = call(
             "POST", "/leads/",
-            body={"full_name": "Test", "company": "TestCo", "email": test_email("approval-lead"),
+            body={"full_name": "Test", "company": "TestCo", "email": f"approval-lead-{uuid.uuid4().hex[:8]}@example.com",
                   "phone": "000", "status": "new"},
             user=self.sales,
         )
