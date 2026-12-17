@@ -94,18 +94,36 @@ class InvitationAccept(BaseModel):
     email: str
 
 
+def _send_wrong_invite_alert(inv_id, agency_id) -> None:
+    """Send an Admin alert to TEST_RECIPIENTS only when configured; skip otherwise."""
+    raw = os.environ.get("TEST_RECIPIENTS", "")
+    recipients = [addr.strip() for addr in raw.split(",") if addr.strip()]
+    if not recipients:
+        return
+    try:
+        from app.follow_up_sender import send_email
+        send_email(
+            recipients[0],
+            "Consulto Alert: Wrong-person invitation use",
+            f"Wrong-person invitation attempt for invitation_id={inv_id}, agency_id={agency_id}.",
+        )
+    except Exception:
+        pass
+
+
 @router.post("/accept")
 def accept_invitation(body: InvitationAccept, current_user: dict = Depends(get_current_user)):
-    """A2: Enforce single-use, expiry, and email match; alert Admin on wrong-person use."""
+    """A2: Enforce single-use, expiry, and email match; alert Admin on wrong-person use and create user."""
+    from psycopg.rows import dict_row
     token_hash = hashlib.sha256(body.token.encode()).hexdigest()
-    with get_conn(current_user) as conn, conn.cursor() as cur:
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
         cur.execute(
             """
             SELECT id, agency_id, email, role, used_at, expires_at
             FROM public.invitations
-            WHERE token_hash = %s AND agency_id = %s
+            WHERE token_hash = %s
             """,
-            (token_hash, current_user["agency_id"]),
+            (token_hash,),
         )
         row = cur.fetchone()
         if row is None:
@@ -114,7 +132,6 @@ def accept_invitation(body: InvitationAccept, current_user: dict = Depends(get_c
         agency_id = row["agency_id"]
         inv_email = row["email"]
         role = row["role"]
-        used_at = row["used_at"]
         expires_at = row["expires_at"]
         if expires_at <= datetime.now(timezone.utc):
             raise HTTPException(status_code=410, detail="Invitation expired")
@@ -124,11 +141,27 @@ def accept_invitation(body: InvitationAccept, current_user: dict = Depends(get_c
                 (agency_id, "invite_wrong_person"),
             )
             conn.commit()
+            _send_wrong_invite_alert(inv_id, agency_id)
             raise HTTPException(status_code=403, detail="Invitation email mismatch; admin alerted")
+        cur.execute("SELECT agency_id FROM public.users WHERE id = %s", (current_user["id"],))
+        existing_user = cur.fetchone()
+        if existing_user is not None and str(existing_user["agency_id"]) != str(agency_id):
+            raise HTTPException(
+                status_code=409,
+                detail="This account already belongs to another agency. An admin must resolve it.",
+            )
         cur.execute(
             "UPDATE public.invitations SET used_at = now() WHERE id = %s AND used_at IS NULL RETURNING id",
             (inv_id,),
         )
         if cur.fetchone() is None:
             raise HTTPException(status_code=409, detail="Invitation already used")
-    return {"accepted": True, "id": inv_id, "role": role}
+        cur.execute(
+            """
+            INSERT INTO public.users (id, agency_id, email, role)
+            VALUES (%s, %s, %s, %s)
+            ON CONFLICT (id) DO UPDATE SET role = EXCLUDED.role
+            """,
+            (current_user["id"], agency_id, body.email.strip().lower(), role),
+        )
+    return {"accepted": True, "id": inv_id, "agency_id": agency_id, "role": role}
