@@ -357,7 +357,7 @@ Access is checked in the database, not only in the frontend, so a user cannot sk
 
 ## Email classification model
 
-TBD: model name to be chosen by the project owner.
+`nvidia/nemotron-3-nano-30b-a3b` (with code keyword fallback in `app/leads.py`).
 
 ## Stripe
 
