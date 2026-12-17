@@ -48,8 +48,8 @@ def upsert_price_rule(body: PriceRuleIn = Body(...), current_user: dict = Depend
         row = cur.fetchone()
         if row:
             cur.execute(
-                "UPDATE public.price_rules SET hourly_rate=%s, taxes=%s, discount_limits=%s WHERE id=%s RETURNING id, agency_id, hourly_rate, taxes, discount_limits",
-                (body.hourly_rate, body.taxes, body.discount_limits, row["id"]),
+                "UPDATE public.price_rules SET hourly_rate=%s, taxes=%s, discount_limits=%s WHERE id=%s AND agency_id=%s RETURNING id, agency_id, hourly_rate, taxes, discount_limits",
+                (body.hourly_rate, body.taxes, body.discount_limits, row["id"], agency_id),
             )
         else:
             cur.execute(
@@ -75,6 +75,10 @@ def create_estimate(body: EstimateIn = Body(...), current_user: dict = Depends(g
     require_sales_or_admin(current_user)
     agency_id = current_user["agency_id"]
     with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
+        if body.correction_id:
+            cur.execute("SELECT 1 FROM public.ai_corrections WHERE id = %s AND agency_id = %s", (body.correction_id, agency_id))
+            if cur.fetchone() is None:
+                raise HTTPException(status_code=404, detail="Correction not found in your agency")
         cur.execute(
             """
             INSERT INTO public.estimates (agency_id, feature_name, project_details, original_ai_estimate, updated_hours, correction_id)

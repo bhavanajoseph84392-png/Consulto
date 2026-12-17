@@ -16,6 +16,18 @@ load_dotenv()
 router = APIRouter(prefix="/approvals", tags=["Approvals"])
 
 
+def has_approved(cur, agency_id, item_type: str, item_id: UUID) -> bool:
+    cur.execute(
+        """
+        SELECT 1 FROM public.approvals
+        WHERE agency_id = %s AND item_type = %s AND item_id = %s AND status = 'approved'
+        LIMIT 1
+        """,
+        (agency_id, item_type, item_id),
+    )
+    return cur.fetchone() is not None
+
+
 class ApprovalCreate(BaseModel):
     item_type: Literal["draft", "scope", "estimate"]
     item_id: UUID
@@ -49,7 +61,7 @@ def list_approvals(status: str | None = None, current_user: dict = Depends(get_c
         cur.execute(
             """
             SELECT id, item_type, item_id, status, approved_by, decided_at, created_at
-            FROM public.approvals WHERE agency_id = %s AND (%s IS NULL OR status = %s)
+            FROM public.approvals WHERE agency_id = %s AND (%s::text IS NULL OR status = %s)
             ORDER BY created_at DESC
             """,
             (agency_id, status, status),

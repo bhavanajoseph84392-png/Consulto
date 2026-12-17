@@ -94,7 +94,13 @@ def list_transcripts(meeting_id: UUID, current_user: dict = Depends(get_current_
         if cur.fetchone() is None:
             raise HTTPException(status_code=404, detail="Meeting not found in your agency")
         cur.execute(
-            "SELECT id, meeting_id, source, external_id, starts_at FROM public.transcripts WHERE meeting_id = %s ORDER BY starts_at NULLS LAST",
-            (meeting_id,),
+            """
+            SELECT t.id, t.meeting_id, t.source, t.external_id, t.starts_at
+            FROM public.transcripts t
+            JOIN public.meetings m ON m.id = t.meeting_id
+            WHERE t.meeting_id = %s AND m.agency_id = %s
+            ORDER BY t.starts_at NULLS LAST
+            """,
+            (meeting_id, agency_id),
         )
         return {"transcripts": cur.fetchall()}

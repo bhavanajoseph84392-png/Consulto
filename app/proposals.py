@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Body
 from psycopg.rows import dict_row
 from pydantic import BaseModel
 
+from app.approvals import has_approved
 from app.auth import get_current_user
 
 load_dotenv()
@@ -17,6 +18,7 @@ router = APIRouter(prefix="/proposals", tags=["Proposals"])
 
 class ProposalDraft(BaseModel):
     lead_id: UUID
+    final: bool = False
 
 
 @router.post("/draft")
@@ -30,7 +32,15 @@ def draft_proposal(body: ProposalDraft = Body(...), current_user: dict = Depends
         lead = cur.fetchone()
         if lead is None:
             raise HTTPException(status_code=404, detail="Lead not found in your agency")
-        cur.execute("SELECT section, content FROM public.scope_of_work WHERE lead_id = %s ORDER BY updated_at DESC", (body.lead_id,))
+        cur.execute(
+            """
+            SELECT s.section, s.content FROM public.scope_of_work s
+            JOIN public.leads l ON l.id = s.lead_id
+            WHERE s.lead_id = %s AND l.agency_id = %s
+            ORDER BY s.updated_at DESC
+            """,
+            (body.lead_id, agency_id),
+        )
         scope_rows = cur.fetchall()
         if not scope_rows:
             raise HTTPException(status_code=400, detail="No scope found for this lead; draft scope first")
@@ -46,6 +56,9 @@ def draft_proposal(body: ProposalDraft = Body(...), current_user: dict = Depends
         estimates = cur.fetchall()
         cur.execute("SELECT hourly_rate, taxes, discount_limits FROM public.price_rules WHERE agency_id = %s LIMIT 1", (agency_id,))
         rule = cur.fetchone()
+        approved = has_approved(cur, agency_id, "draft", body.lead_id)
+    if body.final and not approved:
+        raise HTTPException(status_code=403, detail="Proposal is not approved; cannot be used as final")
     lines = [f"Proposal for {lead['full_name'] or 'Client'} ({lead['company'] or 'Company'})", "", "Scope:"]
     for s in scope:
         lines.append(f"- {s['section']}: {s['content'] or ''}")
@@ -62,4 +75,4 @@ def draft_proposal(body: ProposalDraft = Body(...), current_user: dict = Depends
         lines += ["", f"Rate: {rate}/hr, Hours: {total_hours}, Taxes: {rule['taxes']}, Discount cap: {rule['discount_limits']}", f"Total: {total}"]
     else:
         lines += ["", "Price rule not set; total not calculated."]
-    return {"lead_id": str(body.lead_id), "status": "draft", "proposal_text": "\n".join(lines), "note": "Draft only. Requires team approval before sending or saving as final."}
+    return {"lead_id": str(body.lead_id), "status": "final" if body.final else "draft", "proposal_text": "\n".join(lines)}

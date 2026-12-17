@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Body
 from psycopg.rows import dict_row
 from pydantic import BaseModel
 
+from app.approvals import has_approved
 from app.auth import get_current_user
 
 load_dotenv()
@@ -58,7 +59,15 @@ def draft_scope(body: ScopeDraft = Body(...), current_user: dict = Depends(get_c
             cur.execute("SELECT 1 FROM public.meetings WHERE id = %s AND agency_id = %s", (body.meeting_id, agency_id))
             if cur.fetchone() is None:
                 raise HTTPException(status_code=404, detail="Meeting not found in your agency")
-            cur.execute("SELECT raw_text FROM public.transcripts WHERE meeting_id = %s ORDER BY starts_at NULLS LAST", (body.meeting_id,))
+            cur.execute(
+                """
+                SELECT t.raw_text FROM public.transcripts t
+                JOIN public.meetings m ON m.id = t.meeting_id
+                WHERE t.meeting_id = %s AND m.agency_id = %s
+                ORDER BY t.starts_at NULLS LAST
+                """,
+                (body.meeting_id, agency_id),
+            )
             text = "\n".join((r["raw_text"] or "") for r in cur.fetchall())
         else:
             # fallback: latest meeting for this lead
@@ -67,7 +76,15 @@ def draft_scope(body: ScopeDraft = Body(...), current_user: dict = Depends(get_c
             if m is None:
                 raise HTTPException(status_code=404, detail="No meeting found for this lead")
             body.meeting_id = m["id"]
-            cur.execute("SELECT raw_text FROM public.transcripts WHERE meeting_id = %s ORDER BY starts_at NULLS LAST", (body.meeting_id,))
+            cur.execute(
+                """
+                SELECT t.raw_text FROM public.transcripts t
+                JOIN public.meetings m ON m.id = t.meeting_id
+                WHERE t.meeting_id = %s AND m.agency_id = %s
+                ORDER BY t.starts_at NULLS LAST
+                """,
+                (body.meeting_id, agency_id),
+            )
             text = "\n".join((r["raw_text"] or "") for r in cur.fetchall())
         if not text.strip():
             raise HTTPException(status_code=400, detail="No transcript text found for this meeting")
@@ -87,14 +104,27 @@ def draft_scope(body: ScopeDraft = Body(...), current_user: dict = Depends(get_c
 
 
 @router.get("/{lead_id}")
-def get_scope(lead_id: UUID, current_user: dict = Depends(get_current_user)):
+def get_scope(lead_id: UUID, final: bool = False, current_user: dict = Depends(get_current_user)):
     agency_id = current_user["agency_id"]
     with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn, conn.cursor() as cur:
-        cur.execute("SELECT 1 FROM public.leads WHERE id = %s AND agency_id = %s", (lead_id, agency_id))
-        if cur.fetchone() is None:
-            raise HTTPException(status_code=404, detail="Lead not found in your agency")
         cur.execute(
-            "SELECT id, lead_id, meeting_id, section, content, edited_by, updated_at FROM public.scope_of_work WHERE lead_id = %s ORDER BY updated_at DESC",
-            (lead_id,),
+            """
+            SELECT s.id, s.lead_id, s.meeting_id, s.section, s.content, s.edited_by, s.updated_at
+            FROM public.scope_of_work s
+            JOIN public.leads l ON l.id = s.lead_id
+            WHERE s.lead_id = %s AND l.agency_id = %s
+            ORDER BY s.updated_at DESC
+            """,
+            (lead_id, agency_id),
         )
-        return {"lead_id": str(lead_id), "sections": cur.fetchall()}
+        sections = cur.fetchall()
+        if not sections:
+            cur.execute("SELECT 1 FROM public.leads WHERE id = %s AND agency_id = %s", (lead_id, agency_id))
+            if cur.fetchone() is None:
+                raise HTTPException(status_code=404, detail="Lead not found in your agency")
+        for s in sections:
+            s["approved"] = has_approved(cur, agency_id, "scope", s["id"])
+        all_approved = bool(sections) and all(s["approved"] for s in sections)
+    if final and not all_approved:
+        raise HTTPException(status_code=403, detail="Scope is not approved; cannot be used as final")
+    return {"lead_id": str(lead_id), "status": "approved" if all_approved else "draft", "sections": sections}
