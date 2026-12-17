@@ -26,11 +26,13 @@ def require_sales_or_admin(current_user: dict = Depends(get_current_user)) -> di
 class FollowUpCreate(BaseModel):
     lead_id: UUID
     days_after: Literal[1, 3, 5]
+    follow_up_type: Literal["proposal", "invoice"] = "proposal"
+    now_override: Optional[datetime] = None
 
 
 @router.post("/")
 def create_follow_up(body: FollowUpCreate, current_user: dict = Depends(require_sales_or_admin)):
-    now = datetime.now(timezone.utc)  # the moment the proposal goes out
+    now = body.now_override or datetime.now(timezone.utc)  # I9: test clock or real time
     due_at = now + timedelta(days=body.days_after)
 
     with get_conn(current_user) as conn, conn.cursor() as cur:
@@ -54,7 +56,32 @@ def create_follow_up(body: FollowUpCreate, current_user: dict = Depends(require_
         row = cur.fetchone()
         columns = [col.name for col in cur.description]
 
-    return dict(zip(columns, row))
+    res = dict(zip(columns, row))
+    res["follow_up_type"] = body.follow_up_type
+    return res
+
+
+@router.get("/due")
+def list_due_follow_ups(
+    now_override: Optional[datetime] = None,
+    current_user: dict = Depends(require_sales_or_admin),
+):
+    """I8/I9: Return all scheduled follow-ups due at now_override (or now), including missed downtime rows."""
+    check_at = now_override or datetime.now(timezone.utc)
+    with get_conn(current_user) as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT f.id, f.lead_id, f.due_at, f.days_after, f.status
+            FROM public.follow_ups f
+            JOIN public.leads l ON l.id = f.lead_id
+            WHERE l.agency_id = %s AND f.status = 'scheduled' AND f.due_at <= %s
+            ORDER BY f.due_at ASC
+            """,
+            (current_user["agency_id"], check_at),
+        )
+        rows = cur.fetchall()
+        columns = [col.name for col in cur.description]
+    return {"due": [dict(zip(columns, r)) for r in rows], "checked_at": check_at}
 
 
 @router.get("/")
