@@ -14,6 +14,8 @@ class LessonsFromCorrectionsTests(unittest.TestCase):
     def setUp(self):
         self.correction_ids = []
         self.lesson_ids = []
+        self.test_user_ids = []
+        self.test_agency_ids = []
 
     def tearDown(self):
         with owner_conn() as conn, conn.cursor() as cur:
@@ -22,6 +24,11 @@ class LessonsFromCorrectionsTests(unittest.TestCase):
             for correction_id in self.correction_ids:
                 cur.execute("DELETE FROM public.lessons WHERE correction_id = %s", (correction_id,))
                 cur.execute("DELETE FROM public.ai_corrections WHERE id = %s", (correction_id,))
+            for user_id in self.test_user_ids:
+                cur.execute("DELETE FROM public.users WHERE id = %s", (user_id,))
+                cur.execute("DELETE FROM auth.users WHERE id = %s", (user_id,))
+            for agency_id in self.test_agency_ids:
+                cur.execute("DELETE FROM public.agencies WHERE id = %s", (agency_id,))
 
     def _correction(self):
         status, data = call(
@@ -77,6 +84,114 @@ class LessonsFromCorrectionsTests(unittest.TestCase):
             user={"id": self.sales["id"], "agency_id": self.sales["agency_id"], "role": "tech"},
         )
         self.assertEqual(status, 403)
+
+    def test_h2_save_and_ignore_rules(self):
+        status, corr = call(
+            "POST", "/lessons/corrections",
+            body={"context_type": "email", "ai_output": "Hello client, we will send the draft.", "corrected_output": "Hello client, we will send teh draft."},
+            user=self.sales,
+        )
+        self.assertEqual(status, 200)
+        self.correction_ids.append(corr["id"])
+        status, res = call("POST", f"/lessons/evaluate-correction/{corr['id']}", user=self.admin)
+        self.assertEqual(status, 200)
+        self.assertFalse(res["should_save"])
+        self.assertEqual(res["reason_code"], "spelling_only")
+
+        corr2_id = self._correction()
+        status, res2 = call("POST", f"/lessons/evaluate-correction/{corr2_id}", user=self.admin)
+        self.assertEqual(status, 200)
+        self.assertTrue(res2["should_save"])
+
+    def test_h3_h4_relevant_selection_and_cap(self):
+        c1 = self._correction()
+        c2 = self._correction()
+        unique_dt = f"email-{uuid.uuid4().hex[:8]}"
+        _, l1 = call("POST", "/lessons/", body={"correction_id": c1, "description": "Email rule", "draft_type": unique_dt}, user=self.admin)
+        _, l2 = call("POST", "/lessons/", body={"correction_id": c2, "description": "Scope rule", "draft_type": f"scope-{uuid.uuid4().hex[:8]}"}, user=self.admin)
+        self.lesson_ids.extend([l1["id"], l2["id"]])
+
+        status, res = call("GET", f"/lessons/relevant?draft_type={unique_dt}&limit=1", user=self.sales)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(res["lessons"]), 1)
+        self.assertEqual(res["lessons"][0]["id"], l1["id"])
+
+    def test_h5_h6_h7_before_after_conflicts_removal_and_chart(self):
+        c1 = self._correction()
+        c2 = self._correction()
+        status, ba = call("GET", f"/lessons/before-after/{c1}", user=self.sales)
+        self.assertEqual(status, 200)
+        self.assertNotIn("improved", ba)
+        self.assertEqual(ba["changed_words"], ["- AI", "+ corrected"])
+
+        _, l1 = call("POST", "/lessons/", body={"correction_id": c1, "description": "Prefer concise A", "draft_type": "email"}, user=self.admin)
+        _, l2 = call("POST", "/lessons/", body={"correction_id": c2, "description": "Prefer concise B", "draft_type": "email"}, user=self.admin)
+        _, l3 = call("POST", "/lessons/", body={"correction_id": c2, "description": "Keep tone", "draft_type": "scope"}, user=self.admin)
+        self.lesson_ids.extend([l1["id"], l2["id"], l3["id"]])
+
+        status, conflicts = call("GET", "/lessons/conflicts", user=self.admin)
+        self.assertEqual(status, 200)
+        pairs = {frozenset(c["lesson_ids"]) for c in conflicts["conflicts"]}
+        self.assertIn(frozenset([l1["id"], l2["id"]]), pairs)
+        self.assertNotIn(frozenset([l1["id"], l3["id"]]), pairs)
+
+        status, removed = call("DELETE", f"/lessons/{l1['id']}", user=self.admin)
+        self.assertEqual(status, 200)
+        self.assertEqual(removed["status"], "inactive")
+
+        status, rel = call("GET", "/lessons/relevant?draft_type=email&limit=50", user=self.sales)
+        self.assertEqual(status, 200)
+        self.assertNotIn(l1["id"], {row["id"] for row in rel["lessons"]})
+
+        status, chart = call("GET", "/lessons/edits-over-time", user=self.sales)
+        self.assertEqual(status, 200)
+        self.assertTrue(len(chart["series"]) >= 1)
+
+    def test_agency_isolation_for_new_get_endpoints(self):
+        agency_b_id = str(uuid.uuid4())
+        user_b_id = str(uuid.uuid4())
+        email_b = f"test.agencyb.admin.{uuid.uuid4().hex[:6]}@example.com"
+        self.test_agency_ids.append(agency_b_id)
+        self.test_user_ids.append(user_b_id)
+        with owner_conn() as conn, conn.cursor() as cur:
+            cur.execute("INSERT INTO public.agencies (id, name) VALUES (%s, %s)", (agency_b_id, "TEST agency B"))
+            cur.execute("INSERT INTO auth.users (id, email) VALUES (%s, %s)", (user_b_id, email_b))
+            cur.execute(
+                "INSERT INTO public.users (id, agency_id, email, role) VALUES (%s, %s, %s, 'admin')",
+                (user_b_id, agency_b_id, email_b),
+            )
+        other_admin = {"id": user_b_id, "agency_id": agency_b_id, "role": "admin"}
+
+        _, corr_a = call("POST", "/lessons/corrections", body={"context_type": "email", "ai_output": "A1", "corrected_output": "A2"}, user=self.admin)
+        self.correction_ids.append(corr_a["id"])
+        _, la1 = call("POST", "/lessons/", body={"correction_id": corr_a["id"], "description": "Prefer A email", "draft_type": "email"}, user=self.admin)
+        _, la2 = call("POST", "/lessons/", body={"correction_id": corr_a["id"], "description": "Prefer A prop", "draft_type": "proposal"}, user=self.admin)
+        self.lesson_ids.extend([la1["id"], la2["id"]])
+
+        _, corr_b = call("POST", "/lessons/corrections", body={"context_type": "email", "ai_output": "B1", "corrected_output": "B2"}, user=other_admin)
+        self.correction_ids.append(corr_b["id"])
+        _, lb1 = call("POST", "/lessons/", body={"correction_id": corr_b["id"], "description": "Prefer B email", "draft_type": "email"}, user=other_admin)
+        self.lesson_ids.append(lb1["id"])
+
+        s_rel, rel = call("GET", "/lessons/relevant?draft_type=email&limit=50", user=other_admin)
+        self.assertEqual(s_rel, 200)
+        rel_ids = {r["id"] for r in rel["lessons"]}
+        self.assertIn(lb1["id"], rel_ids)
+        self.assertNotIn(la1["id"], rel_ids)
+        self.assertNotIn(la2["id"], rel_ids)
+
+        s_conf, conf = call("GET", "/lessons/conflicts", user=other_admin)
+        self.assertEqual(s_conf, 200)
+        conf_ids = {lid for c in conf["conflicts"] for lid in c["lesson_ids"]}
+        self.assertNotIn(la1["id"], conf_ids)
+        self.assertNotIn(la2["id"], conf_ids)
+
+        s_ba, _ = call("GET", f"/lessons/before-after/{corr_a['id']}", user=other_admin)
+        self.assertEqual(s_ba, 404)
+
+        s_chart, chart = call("GET", "/lessons/edits-over-time", user=other_admin)
+        self.assertEqual(s_chart, 200)
+        self.assertGreaterEqual(sum(p["count"] for p in chart["series"]), 1)
 
 
 if __name__ == "__main__":
